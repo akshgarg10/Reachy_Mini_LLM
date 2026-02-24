@@ -114,7 +114,8 @@ Some wheels (e.g. PyTorch) are large and require compatible CUDA or CPU buildsâ€
 
 | Variable | Description |
 |----------|-------------|
-| `OPENAI_API_KEY` | Required. Grants access to the OpenAI realtime endpoint.
+| `OPENAI_API_KEY` | Required when using OpenAI. Grants access to the OpenAI realtime endpoint. Not required when using `LOCAL_LLM_BASE_URL`.
+| `LOCAL_LLM_BASE_URL` | Optional. If set, uses a local OpenAI-compatible API (e.g., LocalAI, Ollama) instead of OpenAI. Example: `http://localhost:8080/v1`. When set, `OPENAI_API_KEY` is optional.
 | `MODEL_NAME` | Override the realtime model (defaults to `gpt-realtime`). Used for both conversation and vision (unless `--local-vision` flag is used).
 | `HF_HOME` | Cache directory for local Hugging Face downloads (only used with `--local-vision` flag, defaults to `./cache`).
 | `HF_TOKEN` | Optional token for Hugging Face models (only used with `--local-vision` flag, falls back to `huggingface-cli login`).
@@ -129,6 +130,28 @@ reachy-mini-conversation-app
 ```
 
 By default, the app runs in console mode for direct audio interaction. Use the `--gradio` flag to launch a web UI served locally at http://127.0.0.1:7860/ (required when running in simulation mode). With a camera attached, vision is handled by the gpt-realtime model when the camera tool is used. For local vision processing, use the `--local-vision` flag to process frames periodically using the SmolVLM2 model. Additionally, you can enable face tracking via YOLO or MediaPipe pipelines depending on the extras you installed.
+
+### Using a Local LLM
+
+You can use a local LLM instead of OpenAI by setting the `LOCAL_LLM_BASE_URL` environment variable. This works with any OpenAI-compatible API, such as:
+
+- **LocalAI**: An OpenAI-compatible API that can run various models locally
+- **Ollama**: With OpenAI-compatible API enabled
+- **vLLM**: With OpenAI-compatible API server
+- **Any other OpenAI-compatible endpoint**
+
+**Setup Example (LocalAI):**
+
+1. Install and run LocalAI (see [LocalAI documentation](https://localai.io/))
+2. Ensure LocalAI is running with realtime API support on `http://localhost:8080`
+3. Add to your `.env` file:
+   ```env
+   LOCAL_LLM_BASE_URL=http://localhost:8080/v1
+   MODEL_NAME=your-local-model-name
+   ```
+4. The `OPENAI_API_KEY` is optional when using a local LLM (you can set it to any value or leave it empty)
+
+**Note**: Your local LLM must support OpenAI's realtime API format for full functionality. Check your local LLM provider's documentation for realtime API compatibility.
 
 ### CLI options
 

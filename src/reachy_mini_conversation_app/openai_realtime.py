@@ -23,6 +23,7 @@ from reachy_mini_conversation_app.tools.core_tools import (
     get_tool_specs,
     dispatch_tool_call,
 )
+from reachy_mini_conversation_app.query_classifier import classify_query
 
 
 logger = logging.getLogger(__name__)
@@ -72,6 +73,14 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         # Internal lifecycle flags
         self._shutdown_requested: bool = False
         self._connected_event: asyncio.Event = asyncio.Event()
+        
+        # Smart routing state
+        if config.ENABLE_SMART_ROUTING and config.SIMPLE_MODEL != config.COMPLEX_MODEL:
+            self._current_model: str = config.SIMPLE_MODEL  # Start with simple model
+        else:
+            self._current_model: str = config.MODEL_NAME
+        self._pending_model_switch: str | None = None
+        self._waiting_for_response_completion: bool = False
 
     def copy(self) -> "OpenaiRealtimeHandler":
         """Create a copy of the handler."""
@@ -148,27 +157,38 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
 
     async def start_up(self) -> None:
         """Start the handler with minimal retries on unexpected websocket closure."""
-        openai_api_key = config.OPENAI_API_KEY
-        if self.gradio_mode and not openai_api_key:
-            # api key was not found in .env or in the environment variables
-            await self.wait_for_args()  # type: ignore[no-untyped-call]
-            args = list(self.latest_args)
-            textbox_api_key = args[3] if len(args[3]) > 0 else None
-            if textbox_api_key is not None:
-                openai_api_key = textbox_api_key
-                self._key_source = "textbox"
-                self._provided_api_key = textbox_api_key
-            else:
-                openai_api_key = config.OPENAI_API_KEY
+        # Check if using local LLM
+        local_llm_base_url = config.LOCAL_LLM_BASE_URL
+        
+        if local_llm_base_url:
+            # Using local LLM - API key is optional
+            logger.info(f"Using local LLM at: {local_llm_base_url}")
+            openai_api_key = config.OPENAI_API_KEY or "not-required"
+            # Create client with custom base_url for local LLM
+            self.client = AsyncOpenAI(api_key=openai_api_key, base_url=local_llm_base_url)
         else:
-            if not openai_api_key or not openai_api_key.strip():
-                # In headless console mode, LocalStream now blocks startup until the key is provided.
-                # However, unit tests may invoke this handler directly with a stubbed client.
-                # To keep tests hermetic without requiring a real key, fall back to a placeholder.
-                logger.warning("OPENAI_API_KEY missing. Proceeding with a placeholder (tests/offline).")
-                openai_api_key = "DUMMY"
+            # Using OpenAI - API key is required
+            openai_api_key = config.OPENAI_API_KEY
+            if self.gradio_mode and not openai_api_key:
+                # api key was not found in .env or in the environment variables
+                await self.wait_for_args()  # type: ignore[no-untyped-call]
+                args = list(self.latest_args)
+                textbox_api_key = args[3] if len(args[3]) > 0 else None
+                if textbox_api_key is not None:
+                    openai_api_key = textbox_api_key
+                    self._key_source = "textbox"
+                    self._provided_api_key = textbox_api_key
+                else:
+                    openai_api_key = config.OPENAI_API_KEY
+            else:
+                if not openai_api_key or not openai_api_key.strip():
+                    # In headless console mode, LocalStream now blocks startup until the key is provided.
+                    # However, unit tests may invoke this handler directly with a stubbed client.
+                    # To keep tests hermetic without requiring a real key, fall back to a placeholder.
+                    logger.warning("OPENAI_API_KEY missing. Proceeding with a placeholder (tests/offline).")
+                    openai_api_key = "DUMMY"
 
-        self.client = AsyncOpenAI(api_key=openai_api_key)
+            self.client = AsyncOpenAI(api_key=openai_api_key)
 
         max_attempts = 3
         for attempt in range(1, max_attempts + 1):
@@ -229,9 +249,17 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         except Exception as e:
             logger.warning("_restart_session failed: %s", e)
 
+    def _get_active_model(self) -> str:
+        """Get the model to use for the current session."""
+        if config.ENABLE_SMART_ROUTING and config.SIMPLE_MODEL != config.COMPLEX_MODEL:
+            # Use simple model by default, complex when needed
+            return self._current_model if hasattr(self, "_current_model") else config.SIMPLE_MODEL
+        return config.MODEL_NAME
+    
     async def _run_realtime_session(self) -> None:
         """Establish and manage a single realtime session."""
-        async with self.client.realtime.connect(model=config.MODEL_NAME) as conn:
+        model_to_use = self._get_active_model()
+        async with self.client.realtime.connect(model=model_to_use) as conn:
             try:
                 await conn.session.update(
                     session={
@@ -262,10 +290,13 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     },
                 )
                 logger.info(
-                    "Realtime session initialized with profile=%r voice=%r",
+                    "Realtime session initialized with model=%r profile=%r voice=%r",
+                    model_to_use,
                     getattr(config, "REACHY_MINI_CUSTOM_PROFILE", None),
                     get_session_voice(),
                 )
+                # Log model info to console for visibility
+                print(f"[Model] Currently using: {model_to_use}")
                 # If we reached here, the session update succeeded which implies the API key worked.
                 # Persist the key to a newly created .env (copied from .env.example) if needed.
                 self._persist_api_key_if_needed()
@@ -302,6 +333,18 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     "response.completed",  # text-only completion
                 ):
                     logger.debug("response completed")
+                    # After response completes, switch model if needed for next query
+                    if self._waiting_for_response_completion and self._pending_model_switch:
+                        target_model = self._pending_model_switch
+                        current_model = self._get_active_model()
+                        if target_model != current_model:
+                            logger.info(f"Response completed, switching from {current_model} to {target_model}")
+                            print(f"[Model] Switching from {current_model} to {target_model}")
+                            self._current_model = target_model
+                            # Switch model by restarting session (for next query)
+                            asyncio.create_task(self._restart_session(), name=f"switch-to-{target_model}")
+                        self._pending_model_switch = None
+                        self._waiting_for_response_completion = False
 
                 if event.type == "response.created":
                     logger.debug("Response created")
@@ -313,6 +356,23 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                 # Handle partial transcription (user speaking in real-time)
                 if event.type == "conversation.item.input_audio_transcription.partial":
                     logger.debug(f"User partial transcript: {event.transcript}")
+
+                    # Early model switching: classify partial transcript and switch if needed
+                    # This gives us a chance to switch before the query is fully processed
+                    if config.ENABLE_SMART_ROUTING and config.SIMPLE_MODEL != config.COMPLEX_MODEL:
+                        if len(event.transcript.strip()) > 10:  # Only classify if we have enough text
+                            query_type = classify_query(event.transcript)
+                            current_model = self._get_active_model()
+                            
+                            # If we detect a complex query and we're on simple model, switch immediately
+                            if query_type == "complex" and current_model == config.SIMPLE_MODEL:
+                                if not hasattr(self, "_partial_switch_attempted") or not self._partial_switch_attempted:
+                                    logger.info("Early detection: Complex query in partial transcript - switching model")
+                                    print(f"[Model] Early detection: COMPLEX query - switching to {config.COMPLEX_MODEL}")
+                                    self._current_model = config.COMPLEX_MODEL
+                                    self._partial_switch_attempted = True
+                                    # Switch model by restarting session
+                                    asyncio.create_task(self._restart_session(), name="early-switch-to-complex")
 
                     # Increment sequence
                     self.partial_transcript_sequence += 1
@@ -342,6 +402,32 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                             await self.partial_transcript_task
                         except asyncio.CancelledError:
                             pass
+
+                    # Reset partial switch flag for next query
+                    if hasattr(self, "_partial_switch_attempted"):
+                        self._partial_switch_attempted = False
+
+                    # Smart routing: classify query and switch model if needed
+                    # If we didn't switch during partial transcript, check now and switch after response
+                    if config.ENABLE_SMART_ROUTING and config.SIMPLE_MODEL != config.COMPLEX_MODEL:
+                        query_type = classify_query(event.transcript)
+                        current_model = self._get_active_model()
+                        
+                        if query_type == "complex" and current_model == config.SIMPLE_MODEL:
+                            logger.info("Complex query detected - will use complex model for next query")
+                            print(f"[Model] Query classified as COMPLEX - will switch to {config.COMPLEX_MODEL} after response")
+                            # Mark that we should switch after this response
+                            self._pending_model_switch = config.COMPLEX_MODEL
+                            self._waiting_for_response_completion = True
+                        elif query_type == "simple" and current_model == config.COMPLEX_MODEL:
+                            logger.info("Simple query detected - will use simple model for next query")
+                            print(f"[Model] Query classified as SIMPLE - will switch to {config.SIMPLE_MODEL} after response")
+                            # Mark to switch back to simple after response
+                            self._pending_model_switch = config.SIMPLE_MODEL
+                            self._waiting_for_response_completion = True
+                        else:
+                            # Log current model being used
+                            print(f"[Model] Query classified as {query_type.upper()} - using {current_model}")
 
                     await self.output_queue.put(AdditionalOutputs({"role": "user", "content": event.transcript}))
 

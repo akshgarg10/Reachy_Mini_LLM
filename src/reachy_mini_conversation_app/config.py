@@ -104,11 +104,17 @@ else:
 class Config:
     """Configuration class for the conversation app."""
 
-    # Required
+    # Required (unless using local LLM)
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")  # The key is downloaded in console.py if needed
 
     # Optional
+    # Local LLM configuration - set LOCAL_LLM_BASE_URL to use a local OpenAI-compatible API (e.g., LocalAI, Ollama)
+    # Example: LOCAL_LLM_BASE_URL=http://localhost:8080/v1
+    LOCAL_LLM_BASE_URL = os.getenv("LOCAL_LLM_BASE_URL")  # If set, uses local LLM instead of OpenAI
     MODEL_NAME = os.getenv("MODEL_NAME", "gpt-realtime")
+    # Smart routing: use simple model for quick responses, complex model for deep reasoning
+    SIMPLE_MODEL = os.getenv("SIMPLE_MODEL", "gpt-4o-realtime")  # For simple/short responses
+    COMPLEX_MODEL = os.getenv("COMPLEX_MODEL", "gpt-4o-realtime")  # For reasoning/recommendations (defaults to same if not set)
     HF_HOME = os.getenv("HF_HOME", "./cache")
     LOCAL_VISION_MODEL = os.getenv("LOCAL_VISION_MODEL", "HuggingFaceTB/SmolVLM2-2.2B-Instruct")
     HF_TOKEN = os.getenv("HF_TOKEN")  # Optional, falls back to hf auth login if not set
@@ -187,6 +193,20 @@ class Config:
             logger.info(
                 "'REACHY_MINI_EXTERNAL_TOOLS_DIRECTORY' is not set. "
                 "Using built-in shared tools only."
+            )
+        
+        # Smart routing configuration
+        self.ENABLE_SMART_ROUTING = _env_flag("ENABLE_SMART_ROUTING", default=True)
+        if self.ENABLE_SMART_ROUTING and self.SIMPLE_MODEL != self.COMPLEX_MODEL:
+            logger.info(
+                "Smart routing enabled: Simple=%s, Complex=%s",
+                self.SIMPLE_MODEL,
+                self.COMPLEX_MODEL,
+            )
+        elif self.ENABLE_SMART_ROUTING:
+            logger.info(
+                "Smart routing enabled but SIMPLE_MODEL and COMPLEX_MODEL are the same (%s). Set different models to enable routing.",
+                self.SIMPLE_MODEL,
             )
 
 

@@ -252,11 +252,17 @@ class LocalStream:
         def _favicon() -> Response:
             return Response(status_code=204)
 
-        # GET /status -> whether key is set
+        # GET /status -> whether key is set or local LLM is configured
         @self._settings_app.get("/status")
         def _status() -> JSONResponse:
+            using_local_llm = bool(config.LOCAL_LLM_BASE_URL and str(config.LOCAL_LLM_BASE_URL).strip())
             has_key = bool(config.OPENAI_API_KEY and str(config.OPENAI_API_KEY).strip())
-            return JSONResponse({"has_key": has_key})
+            # Key is required only if not using local LLM
+            return JSONResponse({
+                "has_key": has_key or using_local_llm,
+                "using_local_llm": using_local_llm,
+                "local_llm_base_url": config.LOCAL_LLM_BASE_URL if using_local_llm else None
+            })
 
         # GET /ready -> whether backend finished loading tools
         @self._settings_app.get("/ready")
@@ -340,26 +346,32 @@ class LocalStream:
             except Exception:
                 pass  # Instance .env loading is optional; continue with defaults
 
-        # If key is still missing, try to download one from HuggingFace
-        if not (config.OPENAI_API_KEY and str(config.OPENAI_API_KEY).strip()):
-            logger.info("OPENAI_API_KEY not set, attempting to download from HuggingFace...")
-            try:
-                from gradio_client import Client
-                client = Client("HuggingFaceM4/gradium_setup", verbose=False)
-                key, status = client.predict(api_name="/claim_b_key")
-                if key and key.strip():
-                    logger.info("Successfully downloaded API key from HuggingFace")
-                    # Persist it immediately
-                    self._persist_api_key(key)
-            except Exception as e:
-                logger.warning(f"Failed to download API key from HuggingFace: {e}")
+        # Check if using local LLM (API key not required)
+        using_local_llm = bool(config.LOCAL_LLM_BASE_URL and str(config.LOCAL_LLM_BASE_URL).strip())
+        
+        if using_local_llm:
+            logger.info(f"Using local LLM at {config.LOCAL_LLM_BASE_URL} - API key not required")
+        else:
+            # If key is still missing, try to download one from HuggingFace
+            if not (config.OPENAI_API_KEY and str(config.OPENAI_API_KEY).strip()):
+                logger.info("OPENAI_API_KEY not set, attempting to download from HuggingFace...")
+                try:
+                    from gradio_client import Client
+                    client = Client("HuggingFaceM4/gradium_setup", verbose=False)
+                    key, status = client.predict(api_name="/claim_b_key")
+                    if key and key.strip():
+                        logger.info("Successfully downloaded API key from HuggingFace")
+                        # Persist it immediately
+                        self._persist_api_key(key)
+                except Exception as e:
+                    logger.warning(f"Failed to download API key from HuggingFace: {e}")
 
         # Always expose settings UI if a settings app is available
         # (do this AFTER loading/downloading the key so status endpoint sees the right value)
         self._init_settings_ui_if_needed()
 
-        # If key is still missing -> wait until provided via the settings UI
-        if not (config.OPENAI_API_KEY and str(config.OPENAI_API_KEY).strip()):
+        # If key is still missing and not using local LLM -> wait until provided via the settings UI
+        if not using_local_llm and not (config.OPENAI_API_KEY and str(config.OPENAI_API_KEY).strip()):
             logger.warning("OPENAI_API_KEY not found. Open the app settings page to enter it.")
             # Poll until the key becomes available (set via the settings UI)
             try:
