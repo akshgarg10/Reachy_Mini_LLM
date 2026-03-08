@@ -20,7 +20,7 @@ The daemon is required for the conversation app to connect to the robot (or simu
 
 ```powershell
 # Navigate to project directory
-cd "C:\Users\akshk\Desktop\Reachy Mini Conversation Github\reachy_mini_conversation_app"
+cd ""
 
 # Activate virtual environment
 .\.venv\Scripts\Activate.ps1
@@ -34,7 +34,7 @@ reachy-mini-daemon --sim
 
 ```powershell
 # Navigate to project directory
-cd "C:\Users\akshk\Desktop\Reachy Mini Conversation Github\reachy_mini_conversation_app"
+cd ""
 
 # Activate virtual environment
 .\.venv\Scripts\Activate.ps1
@@ -54,7 +54,7 @@ Once the daemon is running in Terminal 1, start the conversation app in a **new 
 
 ```powershell
 # Navigate to project directory
-cd "C:\Users\akshk\Desktop\Reachy Mini Conversation Github\reachy_mini_conversation_app"
+cd ""
 
 # Activate virtual environment
 .\.venv\Scripts\Activate.ps1
@@ -156,7 +156,7 @@ TimeoutError: Timeout while waiting for connection with the server.
 
 1. **Open Terminal 1:**
    ```powershell
-   cd "C:\Users\akshk\Desktop\Reachy Mini Conversation Github\reachy_mini_conversation_app"
+   cd ""
    .\.venv\Scripts\Activate.ps1
    reachy-mini-daemon --mockup-sim --headless
    ```
@@ -164,7 +164,7 @@ TimeoutError: Timeout while waiting for connection with the server.
 
 2. **Open Terminal 2 (new window):**
    ```powershell
-   cd "C:\Users\akshk\Desktop\Reachy Mini Conversation Github\reachy_mini_conversation_app"
+   cd ""
    .\.venv\Scripts\Activate.ps1
    reachy-mini-conversation-app --gradio
    ```
@@ -195,15 +195,6 @@ TimeoutError: Timeout while waiting for connection with the server.
 | `--local-vision` | Use local vision model |
 | `--debug` | Enable debug logging |
 | `--robot-name NAME` | Match daemon's robot name |
-
-## Need Help?
-
-- Check the main [README.md](README.md) for more details
-- Review terminal logs for error messages
-- Ensure both services are running before testing
-- Make sure your OpenAI API key is valid and has credits
-
----
 
 **Last Updated:** Based on working setup with mockup simulation mode
 
