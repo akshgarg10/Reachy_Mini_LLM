@@ -6,7 +6,7 @@ This guide explains how to run the Reachy Mini Conversation App with the daemon 
 
 1. ✅ Python 3.10+ installed
 2. ✅ Virtual environment created and activated
-3. ✅ Dependencies installed (`pip install -e .`)
+3. ✅ Dependencies installed
 4. ✅ `.env` file created with your `OPENAI_API_KEY`
 5. ✅ Reachy Mini SDK installed (comes with dependencies)
 
