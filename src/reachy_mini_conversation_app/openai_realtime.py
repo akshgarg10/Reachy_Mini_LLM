@@ -1,29 +1,30 @@
-import json
-import base64
-import random
 import asyncio
+import base64
+import json
 import logging
-from typing import Any, Final, Tuple, Literal, Optional
-from pathlib import Path
+import random
 from datetime import datetime
+from pathlib import Path
+from typing import Any, Final, Literal, Optional, Tuple
 
 import cv2
-import numpy as np
 import gradio as gr
+import httpx
+import numpy as np
 from openai import AsyncOpenAI
-from fastrtc import AdditionalOutputs, AsyncStreamHandler, wait_for_item, audio_to_int16
+from fastrtc import AdditionalOutputs, AsyncStreamHandler, audio_to_int16, wait_for_item
 from numpy.typing import NDArray
 from scipy.signal import resample
 from websockets.exceptions import ConnectionClosedError
 
 from reachy_mini_conversation_app.config import config
-from reachy_mini_conversation_app.prompts import get_session_voice, get_session_instructions
+from reachy_mini_conversation_app.prompts import get_session_instructions, get_session_voice
+from reachy_mini_conversation_app.query_classifier import classify_query
 from reachy_mini_conversation_app.tools.core_tools import (
     ToolDependencies,
-    get_tool_specs,
     dispatch_tool_call,
+    get_tool_specs,
 )
-from reachy_mini_conversation_app.query_classifier import classify_query
 
 
 logger = logging.getLogger(__name__)
@@ -73,7 +74,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         # Internal lifecycle flags
         self._shutdown_requested: bool = False
         self._connected_event: asyncio.Event = asyncio.Event()
-        
+
         # Smart routing state
         if config.ENABLE_SMART_ROUTING and config.SIMPLE_MODEL != config.COMPLEX_MODEL:
             self._current_model: str = config.SIMPLE_MODEL  # Start with simple model
@@ -81,6 +82,73 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             self._current_model: str = config.MODEL_NAME
         self._pending_model_switch: str | None = None
         self._waiting_for_response_completion: bool = False
+
+        # Hybrid local-brain mode: OpenAI Realtime handles audio I/O, but text generation is done by a local model.
+        self._local_brain_base_url: str | None = (
+            (getattr(config, "REACHY_MINI_LOCAL_BRAIN_BASE_URL", None) or "").strip() or None
+        )
+        self._local_brain_model: str = getattr(config, "REACHY_MINI_LOCAL_BRAIN_MODEL", "llama")
+        self._dialog: list[dict[str, str]] = []
+        self._scope_keywords: tuple[str, ...] = (
+            "hotel",
+            "tourism",
+            "trip",
+            "itinerary",
+            "itenary",
+            "reachy",
+            "reachy mini",
+            "conversation app",
+            "troubleshooting",
+        )
+
+    def _scoped_response_instructions(self, extra: str) -> str:
+        """Prefix extra instructions with a strict scope reminder."""
+        return (
+            "IMPORTANT: Follow the session instructions and scope restrictions. "
+            "If the user's request is out-of-scope, refuse.\n\n"
+            + (extra or "").strip()
+        ).strip()
+
+    def _is_in_scope(self, user_text: str) -> bool:
+        """Hard gate to prevent out-of-scope answers regardless of model compliance."""
+        t = (user_text or "").strip().lower()
+        if not t:
+            return True
+        return any(k in t for k in self._scope_keywords)
+
+    async def _call_local_brain(self, user_text: str) -> str:
+        """Call the local OpenAI-compatible chat completions endpoint."""
+        if not self._local_brain_base_url:
+            raise RuntimeError("Local brain base URL not configured")
+
+        self._dialog.append({"role": "user", "content": user_text})
+        history = self._dialog[-12:]
+
+        messages: list[dict[str, str]] = [{"role": "system", "content": get_session_instructions()}, *history]
+
+        url = self._local_brain_base_url.rstrip("/") + "/chat/completions"
+        payload: dict[str, Any] = {
+            "model": self._local_brain_model,
+            "messages": messages,
+            "temperature": 0.4,
+        }
+
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            r = await client.post(url, json=payload)
+            r.raise_for_status()
+            data = r.json()
+
+        try:
+            text = data["choices"][0]["message"]["content"]
+        except Exception as e:
+            raise RuntimeError(f"Unexpected local brain response shape: {data}") from e
+
+        text = (text or "").strip()
+        if not text:
+            text = "I couldn't generate a response."
+
+        self._dialog.append({"role": "assistant", "content": text})
+        return text
 
     def copy(self) -> "OpenaiRealtimeHandler":
         """Create a copy of the handler."""
@@ -159,7 +227,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         """Start the handler with minimal retries on unexpected websocket closure."""
         # Check if using local LLM
         local_llm_base_url = config.LOCAL_LLM_BASE_URL
-        
+
         if local_llm_base_url:
             # Using local LLM - API key is optional
             logger.info(f"Using local LLM at: {local_llm_base_url}")
@@ -255,16 +323,33 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             # Use simple model by default, complex when needed
             return self._current_model if hasattr(self, "_current_model") else config.SIMPLE_MODEL
         return config.MODEL_NAME
-    
+
     async def _run_realtime_session(self) -> None:
         """Establish and manage a single realtime session."""
         model_to_use = self._get_active_model()
         async with self.client.realtime.connect(model=model_to_use) as conn:
             try:
+                turn_detection: dict[str, Any] = {
+                    "type": "server_vad",
+                    "interrupt_response": True,
+                }
+                if self._local_brain_base_url:
+                    turn_detection["create_response"] = False
+
                 await conn.session.update(
                     session={
                         "type": "realtime",
-                        "instructions": get_session_instructions(),
+                        "instructions": (
+                            (
+                                "HYBRID MODE:\n"
+                                "- You are responsible ONLY for: (1) transcribing user audio, and (2) speaking text that is explicitly provided.\n"
+                                "- Do NOT answer the user's questions yourself. Do NOT generate new content.\n"
+                                "- Wait for an explicit instruction to speak, then speak EXACTLY that text.\n\n"
+                            )
+                            if self._local_brain_base_url
+                            else ""
+                        )
+                        + get_session_instructions(),
                         "audio": {
                             "input": {
                                 "format": {
@@ -272,10 +357,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                                     "rate": self.input_sample_rate,
                                 },
                                 "transcription": {"model": "gpt-4o-transcribe", "language": "en"},
-                                "turn_detection": {
-                                    "type": "server_vad",
-                                    "interrupt_response": True,
-                                },
+                                "turn_detection": turn_detection,
                             },
                             "output": {
                                 "format": {
@@ -430,6 +512,30 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                             print(f"[Model] Query classified as {query_type.upper()} - using {current_model}")
 
                     await self.output_queue.put(AdditionalOutputs({"role": "user", "content": event.transcript}))
+
+                    # Hybrid: local model generates the reply, OpenAI Realtime only speaks it.
+                    if self._local_brain_base_url and self.connection is not None:
+                        if not self._is_in_scope(event.transcript):
+                            reply_text = (
+                                "I can only help with hotels, tourism, trip planning/guidance, "
+                                "or Reachy Mini Conversation App usage and troubleshooting. "
+                                "Ask me something within that scope."
+                            )
+                        else:
+                            try:
+                                reply_text = await self._call_local_brain(event.transcript)
+                            except Exception as e:
+                                logger.exception("Local brain call failed")
+                                reply_text = f"Sorry, my local model failed: {e}"
+
+                        await self.connection.response.create(
+                            response={
+                                "instructions": self._scoped_response_instructions(
+                                    "Speak EXACTLY the following text, verbatim, with no additions, paraphrasing, or extra words:\n"
+                                    f"{reply_text}"
+                                )
+                            }
+                        )
 
                 # Handle assistant transcription
                 if event.type in ("response.audio_transcript.done", "response.output_audio_transcript.done"):

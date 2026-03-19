@@ -19,8 +19,8 @@ The daemon is required for the conversation app to connect to the robot (or simu
 #### For Simulation Mode (No Physical Robot)
 
 ```powershell
-# Navigate to project directory
-cd "C:\Users\akshk\Desktop\Reachy Mini Conversation Github\reachy_mini_conversation_app"
+# Navigate to project directory (example path)
+cd "C:\path\to\reachy_mini_conversation_app"
 
 # Activate virtual environment
 .\.venv\Scripts\Activate.ps1
@@ -33,8 +33,8 @@ reachy-mini-daemon --sim
 #### For Physical Robot
 
 ```powershell
-# Navigate to project directory
-cd "C:\Users\akshk\Desktop\Reachy Mini Conversation Github\reachy_mini_conversation_app"
+# Navigate to project directory (example path)
+cd "C:\path\to\reachy_mini_conversation_app"
 
 # Activate virtual environment
 .\.venv\Scripts\Activate.ps1
@@ -53,8 +53,8 @@ reachy-mini-daemon --robot-name my_robot
 Once the daemon is running in Terminal 1, start the conversation app in a **new terminal window**:
 
 ```powershell
-# Navigate to project directory
-cd "C:\Users\akshk\Desktop\Reachy Mini Conversation Github\reachy_mini_conversation_app"
+# Navigate to project directory (example path)
+cd "C:\path\to\reachy_mini_conversation_app"
 
 # Activate virtual environment
 .\.venv\Scripts\Activate.ps1
@@ -156,7 +156,7 @@ TimeoutError: Timeout while waiting for connection with the server.
 
 1. **Open Terminal 1:**
    ```powershell
-   cd "C:\Users\akshk\Desktop\Reachy Mini Conversation Github\reachy_mini_conversation_app"
+   cd "C:\path\to\reachy_mini_conversation_app"
    .\.venv\Scripts\Activate.ps1
    reachy-mini-daemon --mockup-sim --headless
    ```
@@ -164,7 +164,7 @@ TimeoutError: Timeout while waiting for connection with the server.
 
 2. **Open Terminal 2 (new window):**
    ```powershell
-   cd "C:\Users\akshk\Desktop\Reachy Mini Conversation Github\reachy_mini_conversation_app"
+   cd "C:\path\to\reachy_mini_conversation_app"
    .\.venv\Scripts\Activate.ps1
    reachy-mini-conversation-app --gradio
    ```

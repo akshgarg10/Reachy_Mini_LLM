@@ -63,6 +63,10 @@ def run(
             robot_kwargs = {}
             if args.robot_name is not None:
                 robot_kwargs["robot_name"] = args.robot_name
+            if args.no_camera:
+                # Prevent Reachy SDK from initializing camera hardware/backends.
+                # The SDK treats any media_backend containing "no_video" as audio-only.
+                robot_kwargs["media_backend"] = "default_no_video"
 
             logger.info("Initializing ReachyMini (SDK will auto-detect appropriate backend)")
             robot = ReachyMini(**robot_kwargs)
@@ -91,7 +95,21 @@ def run(
             sys.exit(1)
 
     # Check if running in simulation mode without --gradio
-    if robot.client.get_status()["simulation_enabled"] and not args.gradio:
+    status = robot.client.get_status()
+    simulation_enabled = False
+    try:
+        # Newer SDKs return a typed DaemonStatus object
+        simulation_enabled = bool(getattr(status, "simulation_enabled", False))
+    except Exception:
+        simulation_enabled = False
+    if not simulation_enabled:
+        try:
+            # Backward-compatible: older SDKs may return a dict-like object
+            simulation_enabled = bool(status["simulation_enabled"])  # type: ignore[index]
+        except Exception:
+            simulation_enabled = False
+
+    if simulation_enabled and not args.gradio:
         logger.error(
             "Simulation mode requires Gradio interface. Please use --gradio flag when running in simulation mode."
         )

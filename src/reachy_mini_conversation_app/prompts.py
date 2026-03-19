@@ -58,8 +58,40 @@ def _expand_prompt_includes(content: str) -> str:
     return '\n'.join(expanded_lines)
 
 
+def _read_system_prompt_from_env() -> str:
+    """Load an optional system prompt layer from env (string or file path)."""
+    # Prefer explicit file if provided
+    p = (getattr(config, "REACHY_MINI_SYSTEM_PROMPT_FILE", None) or "").strip()
+    if p:
+        try:
+            text = Path(p).read_text(encoding="utf-8").strip()
+            return text
+        except Exception as e:
+            logger.warning("Failed to read REACHY_MINI_SYSTEM_PROMPT_FILE=%r: %s", p, e)
+
+    raw = (getattr(config, "REACHY_MINI_SYSTEM_PROMPT", None) or "").strip()
+    return raw
+
+
+def _build_strict_system_layer(scope_text: str) -> str:
+    """Build a strict layer that forces in-scope only responses."""
+    return (
+        "SYSTEM RULES (HIGHEST PRIORITY)\n"
+        "- You MUST follow the Scope below.\n"
+        "- You MUST answer ONLY questions that are clearly within the Scope.\n"
+        "- If the user asks anything outside the Scope (even partially), you MUST refuse.\n"
+        "- Refusal style: say you can only help with the Scope and briefly ask for an in-scope question.\n"
+        "- Do NOT provide general knowledge outside the Scope. Do NOT switch topics.\n"
+        "\n"
+        "SCOPE\n"
+        f"{scope_text.strip()}\n"
+    )
+
+
 def get_session_instructions() -> str:
     """Get session instructions, loading from REACHY_MINI_CUSTOM_PROFILE if set."""
+    system_scope = _read_system_prompt_from_env()
+
     profile = config.REACHY_MINI_CUSTOM_PROFILE
     if not profile:
         logger.info(f"Loading default prompt from {PROMPTS_LIBRARY_DIRECTORY / 'default_prompt.txt'}")
@@ -81,6 +113,8 @@ def get_session_instructions() -> str:
             if instructions:
                 # Expand [<name>] placeholders with content from prompts library
                 expanded_instructions = _expand_prompt_includes(instructions)
+                if system_scope:
+                    return _build_strict_system_layer(system_scope) + "\n\n" + expanded_instructions
                 return expanded_instructions
             logger.error(f"Profile '{profile}' has empty {INSTRUCTIONS_FILENAME}")
             sys.exit(1)

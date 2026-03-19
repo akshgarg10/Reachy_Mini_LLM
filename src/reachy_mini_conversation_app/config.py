@@ -98,7 +98,17 @@ else:
         load_dotenv(dotenv_path=dotenv_path, override=True)
         logger.info(f"Configuration loaded from {dotenv_path}")
     else:
-        logger.warning("No .env file found, using environment variables")
+        # Fallback: look for a project-local .env next to the source tree.
+        try:
+            repo_root = Path(__file__).resolve().parents[2]
+            candidate = repo_root / ".env"
+            if candidate.exists():
+                load_dotenv(dotenv_path=str(candidate), override=True)
+                logger.info("Configuration loaded from %s", candidate)
+            else:
+                logger.warning("No .env file found, using environment variables")
+        except Exception:
+            logger.warning("No .env file found, using environment variables")
 
 
 class Config:
@@ -111,6 +121,12 @@ class Config:
     # Local LLM configuration - set LOCAL_LLM_BASE_URL to use a local OpenAI-compatible API (e.g., LocalAI, Ollama)
     # Example: LOCAL_LLM_BASE_URL=http://localhost:8080/v1
     LOCAL_LLM_BASE_URL = os.getenv("LOCAL_LLM_BASE_URL")  # If set, uses local LLM instead of OpenAI
+
+    # Hybrid mode: keep OpenAI Realtime for audio + transcription + TTS, but use a local model for the "brain".
+    # The local brain must expose an OpenAI-compatible Chat Completions endpoint.
+    # Example: REACHY_MINI_LOCAL_BRAIN_BASE_URL=http://localhost:8080/v1
+    REACHY_MINI_LOCAL_BRAIN_BASE_URL = os.getenv("REACHY_MINI_LOCAL_BRAIN_BASE_URL")
+    REACHY_MINI_LOCAL_BRAIN_MODEL = os.getenv("REACHY_MINI_LOCAL_BRAIN_MODEL", "llama")
     MODEL_NAME = os.getenv("MODEL_NAME", "gpt-realtime")
     # Smart routing: use simple model for quick responses, complex model for deep reasoning
     SIMPLE_MODEL = os.getenv("SIMPLE_MODEL", "gpt-4o-realtime")  # For simple/short responses
@@ -129,6 +145,11 @@ class Config:
     TOOLS_DIRECTORY = Path(_tools_directory_env) if _tools_directory_env else None
     AUTOLOAD_EXTERNAL_TOOLS = _env_flag("AUTOLOAD_EXTERNAL_TOOLS", default=False)
     REACHY_MINI_CUSTOM_PROFILE = LOCKED_PROFILE or os.getenv("REACHY_MINI_CUSTOM_PROFILE")
+
+    # Optional hard system prompt layer. When set, it is prepended to the session instructions
+    # and should be used to constrain the assistant to a specific domain/scope.
+    REACHY_MINI_SYSTEM_PROMPT = os.getenv("REACHY_MINI_SYSTEM_PROMPT")
+    REACHY_MINI_SYSTEM_PROMPT_FILE = os.getenv("REACHY_MINI_SYSTEM_PROMPT_FILE")
 
     logger.debug(f"Custom Profile: {REACHY_MINI_CUSTOM_PROFILE}")
 
