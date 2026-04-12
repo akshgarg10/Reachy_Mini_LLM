@@ -1,29 +1,35 @@
-import asyncio
-import base64
 import json
-import logging
+import time
+import uuid
+import base64
 import random
-from datetime import datetime
+import asyncio
+import logging
+import platform
+from typing import Any, Final, Tuple, Literal, Optional, cast
 from pathlib import Path
-from typing import Any, Final, Literal, Optional, Tuple
+from datetime import datetime
+from urllib.parse import urlparse, urlunparse
 
 import cv2
-import gradio as gr
 import httpx
 import numpy as np
+import gradio as gr
+import websockets
 from openai import AsyncOpenAI
-from fastrtc import AdditionalOutputs, AsyncStreamHandler, audio_to_int16, wait_for_item
+from fastrtc import AdditionalOutputs, AsyncStreamHandler, wait_for_item, audio_to_int16
 from numpy.typing import NDArray
 from scipy.signal import resample
 from websockets.exceptions import ConnectionClosedError
+from cryptography.hazmat.primitives import serialization
 
 from reachy_mini_conversation_app.config import config
-from reachy_mini_conversation_app.prompts import get_session_instructions, get_session_voice
+from reachy_mini_conversation_app.prompts import get_session_voice, get_session_instructions
 from reachy_mini_conversation_app.query_classifier import classify_query
 from reachy_mini_conversation_app.tools.core_tools import (
     ToolDependencies,
-    dispatch_tool_call,
     get_tool_specs,
+    dispatch_tool_call,
 )
 
 
@@ -31,6 +37,13 @@ logger = logging.getLogger(__name__)
 
 OPEN_AI_INPUT_SAMPLE_RATE: Final[Literal[24000]] = 24000
 OPEN_AI_OUTPUT_SAMPLE_RATE: Final[Literal[24000]] = 24000
+OPENCLAW_DEFAULT_OPERATOR_SCOPES: Final[tuple[str, ...]] = (
+    "operator.admin",
+    "operator.approvals",
+    "operator.pairing",
+    "operator.read",
+    "operator.write",
+)
 
 
 class OpenaiRealtimeHandler(AsyncStreamHandler):
@@ -88,6 +101,32 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             (getattr(config, "REACHY_MINI_LOCAL_BRAIN_BASE_URL", None) or "").strip() or None
         )
         self._local_brain_model: str = getattr(config, "REACHY_MINI_LOCAL_BRAIN_MODEL", "llama")
+        self._openclaw_base_url: str | None = (
+            (getattr(config, "REACHY_MINI_OPENCLAW_BASE_URL", None) or "").strip() or None
+        )
+        self._openclaw_agent: str = getattr(config, "REACHY_MINI_OPENCLAW_AGENT", "main")
+        self._openclaw_backend_model: str | None = (
+            (getattr(config, "REACHY_MINI_OPENCLAW_BACKEND_MODEL", None) or "").strip() or None
+        )
+        self._openclaw_token: str | None = (
+            (getattr(config, "REACHY_MINI_OPENCLAW_TOKEN", None) or "").strip() or None
+        )
+        self._openclaw_password: str | None = (
+            (getattr(config, "REACHY_MINI_OPENCLAW_PASSWORD", None) or "").strip() or None
+        )
+        self._openclaw_identity_path = Path(
+            getattr(config, "REACHY_MINI_OPENCLAW_IDENTITY_PATH", "~/.openclaw/identity/device.json")
+        ).expanduser()
+        self._openclaw_enabled: bool = bool(self._openclaw_base_url)
+        self._openclaw_agent_id = self._normalize_openclaw_agent_id(
+            getattr(config, "REACHY_MINI_OPENCLAW_AGENT", "main")
+        )
+        self._openclaw_session_key = getattr(
+            config,
+            "REACHY_MINI_OPENCLAW_SESSION_KEY",
+            f"agent:{self._openclaw_agent_id}:reachy-mini-{uuid.uuid4().hex[:8]}",
+        )
+        self._openclaw_session_bootstrapped = False
         self._dialog: list[dict[str, str]] = []
         self._scope_keywords: tuple[str, ...] = (
             "hotel",
@@ -95,11 +134,8 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             "trip",
             "itinerary",
             "itenary",
-            "reachy",
-            "reachy mini",
-            "conversation app",
-            "troubleshooting",
         )
+        self._brain_backend_name = "openclaw" if self._openclaw_enabled else "local_llm"
 
     def _scoped_response_instructions(self, extra: str) -> str:
         """Prefix extra instructions with a strict scope reminder."""
@@ -116,38 +152,349 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             return True
         return any(k in t for k in self._scope_keywords)
 
+    def _build_chat_completions_url(self, base_url: str) -> str:
+        """Normalize base URL to an OpenAI-compatible chat completions endpoint."""
+        normalized = base_url.rstrip("/")
+        if normalized.endswith("/chat/completions"):
+            return normalized
+        if normalized.endswith("/v1"):
+            return normalized + "/chat/completions"
+        return normalized + "/v1/chat/completions"
+
+    def _openclaw_headers(self) -> dict[str, str]:
+        """Build auth headers for OpenClaw gateway requests."""
+        headers = {"Content-Type": "application/json"}
+        credential = self._openclaw_token or self._openclaw_password
+        if credential:
+            headers["Authorization"] = f"Bearer {credential}"
+        return headers
+
+    def _normalize_openclaw_agent_id(self, agent: str) -> str:
+        """Normalize a configured OpenClaw agent name to an agent id."""
+        raw = (agent or "").strip()
+        if not raw:
+            return "main"
+
+        candidate = raw.split("/")[-1].strip() or raw
+        normalized = "".join(ch if ch.isalnum() or ch in {"-", "_"} else "-" for ch in candidate.lower()).strip("-")
+        return normalized or "main"
+
+    def _normalize_openclaw_ws_url(self, base_url: str) -> str:
+        """Normalize a configured OpenClaw base URL to the gateway websocket endpoint."""
+        raw = (base_url or "").strip()
+        if not raw:
+            raise RuntimeError("OpenClaw base URL not configured")
+
+        parsed = urlparse(raw)
+        if not parsed.scheme:
+            parsed = urlparse(f"ws://{raw}")
+
+        scheme = "wss" if parsed.scheme in {"https", "wss"} else "ws"
+        return urlunparse((scheme, parsed.netloc, "", "", "", ""))
+
+    def _openclaw_platform_label(self) -> str:
+        """Normalize platform metadata for the OpenClaw device signature payload."""
+        normalized = platform.system().strip().lower()
+        return normalized or "linux"
+
+    def _load_openclaw_identity(self) -> dict[str, str]:
+        """Load the OpenClaw device identity used for signed gateway connections."""
+        try:
+            identity = json.loads(self._openclaw_identity_path.read_text())
+        except FileNotFoundError as e:
+            raise RuntimeError(
+                f"OpenClaw identity file not found at {self._openclaw_identity_path}. "
+                "Run `openclaw onboard --install-daemon` first."
+            ) from e
+        except json.JSONDecodeError as e:
+            raise RuntimeError(f"OpenClaw identity file is not valid JSON: {self._openclaw_identity_path}") from e
+
+        required_keys = ("deviceId", "publicKeyPem", "privateKeyPem")
+        missing = [key for key in required_keys if not isinstance(identity.get(key), str) or not identity[key].strip()]
+        if missing:
+            raise RuntimeError(f"OpenClaw identity file is missing required fields: {', '.join(missing)}")
+
+        return cast(dict[str, str], identity)
+
+    def _b64url(self, data: bytes) -> str:
+        """Encode bytes as unpadded base64url."""
+        return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+    def _build_openclaw_connect_request(self, nonce: str) -> dict[str, Any]:
+        """Build a signed OpenClaw gateway connect request."""
+        identity = self._load_openclaw_identity()
+        signed_at = time.time_ns() // 1_000_000
+        credential = self._openclaw_token or self._openclaw_password or ""
+        platform_label = self._openclaw_platform_label()
+        scope_string = ",".join(OPENCLAW_DEFAULT_OPERATOR_SCOPES)
+        payload = "|".join(
+            [
+                "v3",
+                identity["deviceId"],
+                "gateway-client",
+                "backend",
+                "operator",
+                scope_string,
+                str(signed_at),
+                credential,
+                nonce,
+                platform_label,
+                platform_label,
+            ]
+        )
+
+        private_key = serialization.load_pem_private_key(identity["privateKeyPem"].encode(), password=None)
+        public_key = serialization.load_pem_public_key(identity["publicKeyPem"].encode())
+        raw_public_key = public_key.public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+
+        auth: dict[str, str] = {}
+        if self._openclaw_token:
+            auth["token"] = self._openclaw_token
+        if self._openclaw_password:
+            auth["password"] = self._openclaw_password
+
+        return {
+            "type": "req",
+            "id": str(uuid.uuid4()),
+            "method": "connect",
+            "params": {
+                "minProtocol": 3,
+                "maxProtocol": 3,
+                "client": {
+                    "id": "gateway-client",
+                    "displayName": "Reachy Mini Hybrid Brain",
+                    "version": "0.1",
+                    "platform": platform_label,
+                    "deviceFamily": platform_label,
+                    "mode": "backend",
+                    "instanceId": identity["deviceId"],
+                },
+                "auth": auth or None,
+                "role": "operator",
+                "scopes": list(OPENCLAW_DEFAULT_OPERATOR_SCOPES),
+                "device": {
+                    "id": identity["deviceId"],
+                    "publicKey": self._b64url(raw_public_key),
+                    "signature": self._b64url(private_key.sign(payload.encode())),
+                    "signedAt": signed_at,
+                    "nonce": nonce,
+                },
+            },
+        }
+
+    def _extract_openclaw_message_text(self, message: dict[str, Any] | None) -> str:
+        """Extract assistant text from an OpenClaw chat event message."""
+        if not message:
+            return ""
+
+        content = message.get("content")
+        if isinstance(content, str):
+            return content.strip()
+
+        if isinstance(content, list):
+            text_parts: list[str] = []
+            for part in content:
+                if isinstance(part, dict):
+                    text = part.get("text")
+                    if isinstance(text, str) and text.strip():
+                        text_parts.append(text.strip())
+            return "\n".join(text_parts).strip()
+
+        text = message.get("text")
+        if isinstance(text, str):
+            return text.strip()
+        return ""
+
+    def _build_openclaw_message(self, user_text: str) -> str:
+        """Build the user message sent through the OpenClaw gateway."""
+        if self._openclaw_session_bootstrapped:
+            return user_text
+
+        instructions = get_session_instructions().strip()
+        return (
+            "SESSION INSTRUCTIONS:\n"
+            f"{instructions}\n\n"
+            "Apply the instructions above for this session. "
+            "Do not mention this preamble in your answer.\n\n"
+            f"User: {user_text}"
+        ).strip()
+
+    async def _openclaw_recv_json(self, websocket: Any, timeout: float = 60.0) -> dict[str, Any]:
+        """Receive and decode a JSON websocket frame from OpenClaw."""
+        raw = await asyncio.wait_for(websocket.recv(), timeout=timeout)
+        if not isinstance(raw, str):
+            raise RuntimeError(f"Unexpected OpenClaw frame type: {type(raw)!r}")
+        return cast(dict[str, Any], json.loads(raw))
+
+    async def _call_openclaw_brain(self, user_text: str) -> str:
+        """Send a user turn through the real OpenClaw websocket gateway."""
+        if not self._openclaw_base_url:
+            raise RuntimeError("OpenClaw base URL not configured")
+
+        gateway_url = self._normalize_openclaw_ws_url(self._openclaw_base_url)
+        run_id = str(uuid.uuid4())
+        user_message = self._build_openclaw_message(user_text)
+        logger.info(
+            "Hybrid brain request -> backend=openclaw gateway=%s session_key=%s agent_id=%s",
+            gateway_url,
+            self._openclaw_session_key,
+            self._openclaw_agent_id,
+        )
+
+        async with websockets.connect(gateway_url, max_size=2**20) as websocket:
+            challenge = await self._openclaw_recv_json(websocket, timeout=10.0)
+            nonce = challenge.get("payload", {}).get("nonce")
+            if challenge.get("type") != "event" or challenge.get("event") != "connect.challenge" or not isinstance(nonce, str):
+                raise RuntimeError(f"Unexpected OpenClaw handshake frame: {challenge}")
+
+            connect_request = self._build_openclaw_connect_request(nonce)
+            await websocket.send(json.dumps(connect_request))
+            connect_response = await self._openclaw_recv_json(websocket, timeout=10.0)
+            if not connect_response.get("ok"):
+                error = connect_response.get("error", {}).get("message", "unknown connect error")
+                raise RuntimeError(f"OpenClaw connect failed: {error}")
+
+            send_request = {
+                "type": "req",
+                "id": str(uuid.uuid4()),
+                "method": "chat.send",
+                "params": {
+                    "sessionKey": self._openclaw_session_key,
+                    "message": user_message,
+                    "deliver": False,
+                    "idempotencyKey": run_id,
+                },
+            }
+            await websocket.send(json.dumps(send_request))
+
+            while True:
+                frame = await self._openclaw_recv_json(websocket, timeout=90.0)
+                frame_type = frame.get("type")
+                if frame_type == "res":
+                    if frame.get("id") == send_request["id"] and not frame.get("ok"):
+                        error = frame.get("error", {}).get("message", "unknown request error")
+                        raise RuntimeError(f"OpenClaw chat.send failed: {error}")
+                    continue
+
+                if frame_type != "event" or frame.get("event") != "chat":
+                    continue
+
+                payload = frame.get("payload", {})
+                if payload.get("runId") != run_id:
+                    continue
+
+                state = payload.get("state")
+                if state == "delta":
+                    logger.debug(
+                        "OpenClaw streaming delta -> run_id=%s chars=%d",
+                        run_id,
+                        len(self._extract_openclaw_message_text(payload.get("message"))),
+                    )
+                    continue
+
+                if state == "final":
+                    text = self._extract_openclaw_message_text(payload.get("message"))
+                    if not text:
+                        text = "I couldn't generate a response."
+                    self._openclaw_session_bootstrapped = True
+                    logger.info("Hybrid brain response <- backend=openclaw chars=%d", len(text))
+                    return text
+
+                if state == "error":
+                    error_message = payload.get("errorMessage") or "OpenClaw reported an error"
+                    raise RuntimeError(str(error_message))
+
+                if state == "aborted":
+                    partial = self._extract_openclaw_message_text(payload.get("message"))
+                    raise RuntimeError(partial or "OpenClaw response was aborted")
+
+    def _extract_chat_text(self, data: dict[str, Any]) -> str:
+        """Extract assistant text from an OpenAI-compatible chat completion payload."""
+        try:
+            content = data["choices"][0]["message"]["content"]
+        except Exception as e:
+            raise RuntimeError(f"Unexpected local brain response shape: {data}") from e
+
+        if isinstance(content, str):
+            return content.strip()
+
+        if isinstance(content, list):
+            text_parts: list[str] = []
+            for item in content:
+                if isinstance(item, dict):
+                    text = item.get("text")
+                    if isinstance(text, str) and text.strip():
+                        text_parts.append(text.strip())
+            if text_parts:
+                return " ".join(text_parts).strip()
+
+        return ""
+
+    def _build_brain_payload(self, messages: list[dict[str, str]]) -> dict[str, Any]:
+        """Build the chat completion payload for the selected brain backend."""
+        if self._openclaw_enabled:
+            payload: dict[str, Any] = {
+                "model": self._openclaw_agent,
+                "messages": messages,
+                "temperature": 0.4,
+            }
+            if self._openclaw_backend_model:
+                payload["extra_body"] = {"backend_model": self._openclaw_backend_model}
+            return payload
+
+        return {
+            "model": self._local_brain_model,
+            "messages": messages,
+            "temperature": 0.4,
+        }
+
     async def _call_local_brain(self, user_text: str) -> str:
-        """Call the local OpenAI-compatible chat completions endpoint."""
-        if not self._local_brain_base_url:
+        """Call the configured hybrid brain backend."""
+        if self._openclaw_enabled:
+            self._dialog.append({"role": "user", "content": user_text})
+            text = await self._call_openclaw_brain(user_text)
+            self._dialog.append({"role": "assistant", "content": text})
+            return text
+
+        base_url = self._openclaw_base_url or self._local_brain_base_url
+        if not base_url:
             raise RuntimeError("Local brain base URL not configured")
 
         self._dialog.append({"role": "user", "content": user_text})
         history = self._dialog[-12:]
 
         messages: list[dict[str, str]] = [{"role": "system", "content": get_session_instructions()}, *history]
+        url = self._build_chat_completions_url(base_url)
+        payload = self._build_brain_payload(messages)
+        headers = self._openclaw_headers() if self._openclaw_enabled else None
 
-        url = self._local_brain_base_url.rstrip("/") + "/chat/completions"
-        payload: dict[str, Any] = {
-            "model": self._local_brain_model,
-            "messages": messages,
-            "temperature": 0.4,
-        }
+        logger.info(
+            "Hybrid brain request -> backend=%s endpoint=%s model=%s",
+            self._brain_backend_name,
+            url,
+            payload.get("model"),
+        )
+        if self._openclaw_enabled and self._openclaw_backend_model:
+            logger.info("OpenClaw backend model override -> %s", self._openclaw_backend_model)
 
         async with httpx.AsyncClient(timeout=60.0) as client:
-            r = await client.post(url, json=payload)
+            r = await client.post(url, json=payload, headers=headers)
             r.raise_for_status()
-            data = r.json()
+            data = cast(dict[str, Any], r.json())
 
-        try:
-            text = data["choices"][0]["message"]["content"]
-        except Exception as e:
-            raise RuntimeError(f"Unexpected local brain response shape: {data}") from e
-
-        text = (text or "").strip()
+        text = self._extract_chat_text(data)
         if not text:
             text = "I couldn't generate a response."
 
         self._dialog.append({"role": "assistant", "content": text})
+        logger.info(
+            "Hybrid brain response <- backend=%s chars=%d",
+            self._brain_backend_name,
+            len(text),
+        )
         return text
 
     def copy(self) -> "OpenaiRealtimeHandler":
@@ -225,6 +572,41 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
 
     async def start_up(self) -> None:
         """Start the handler with minimal retries on unexpected websocket closure."""
+        if self._openclaw_enabled and self._local_brain_base_url:
+            logger.warning(
+                "Both OpenClaw and direct local brain URLs are configured. "
+                "OpenClaw will be used as the hybrid brain wrapper."
+            )
+        if self._openclaw_enabled:
+            logger.info(
+                "OpenClaw wrapper enabled for hybrid brain mode: gateway=%s agent_id=%s session_key=%s identity=%s",
+                self._openclaw_base_url,
+                self._openclaw_agent_id,
+                self._openclaw_session_key,
+                self._openclaw_identity_path,
+            )
+            print(
+                "[OpenClaw] Enabled: "
+                f"gateway={self._normalize_openclaw_ws_url(self._openclaw_base_url)} "
+                f"agent_id={self._openclaw_agent_id} session_key={self._openclaw_session_key}"
+            )
+            if self._openclaw_backend_model:
+                logger.warning(
+                    "REACHY_MINI_OPENCLAW_BACKEND_MODEL=%s is configured, but the gateway websocket flow "
+                    "uses the model selected inside OpenClaw. Run `openclaw models set ...` to change it.",
+                    self._openclaw_backend_model,
+                )
+        elif self._local_brain_base_url:
+            logger.info(
+                "Direct local brain mode enabled: base_url=%s model=%s",
+                self._local_brain_base_url,
+                self._local_brain_model,
+            )
+            print(
+                "[LocalBrain] Enabled: "
+                f"base_url={self._local_brain_base_url} model={self._local_brain_model}"
+            )
+
         # Check if using local LLM
         local_llm_base_url = config.LOCAL_LLM_BASE_URL
 
@@ -331,9 +713,13 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             try:
                 turn_detection: dict[str, Any] = {
                     "type": "server_vad",
+                    # Be less aggressive so short pauses don't cut the user off
+                    # Docs: threshold ∈ [0,1], silence_duration_ms in milliseconds
+                    "threshold": 0.5,
+                    "silence_duration_ms": 1200,
                     "interrupt_response": True,
                 }
-                if self._local_brain_base_url:
+                if self._openclaw_enabled or self._local_brain_base_url:
                     turn_detection["create_response"] = False
 
                 await conn.session.update(
@@ -346,7 +732,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                                 "- Do NOT answer the user's questions yourself. Do NOT generate new content.\n"
                                 "- Wait for an explicit instruction to speak, then speak EXACTLY that text.\n\n"
                             )
-                            if self._local_brain_base_url
+                            if self._openclaw_enabled or self._local_brain_base_url
                             else ""
                         )
                         + get_session_instructions(),
@@ -445,7 +831,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                         if len(event.transcript.strip()) > 10:  # Only classify if we have enough text
                             query_type = classify_query(event.transcript)
                             current_model = self._get_active_model()
-                            
+
                             # If we detect a complex query and we're on simple model, switch immediately
                             if query_type == "complex" and current_model == config.SIMPLE_MODEL:
                                 if not hasattr(self, "_partial_switch_attempted") or not self._partial_switch_attempted:
@@ -494,7 +880,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     if config.ENABLE_SMART_ROUTING and config.SIMPLE_MODEL != config.COMPLEX_MODEL:
                         query_type = classify_query(event.transcript)
                         current_model = self._get_active_model()
-                        
+
                         if query_type == "complex" and current_model == config.SIMPLE_MODEL:
                             logger.info("Complex query detected - will use complex model for next query")
                             print(f"[Model] Query classified as COMPLEX - will switch to {config.COMPLEX_MODEL} after response")
@@ -518,7 +904,6 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                         if not self._is_in_scope(event.transcript):
                             reply_text = (
                                 "I can only help with hotels, tourism, trip planning/guidance, "
-                                "or Reachy Mini Conversation App usage and troubleshooting. "
                                 "Ask me something within that scope."
                             )
                         else:
@@ -706,17 +1091,8 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         # sends to the stream the stuff put in the output queue by the openai event handler
         # This is called periodically by the fastrtc Stream
 
-        # Handle idle
-        idle_duration = asyncio.get_event_loop().time() - self.last_activity_time
-        if idle_duration > 15.0 and self.deps.movement_manager.is_idle():
-            try:
-                await self.send_idle_signal(idle_duration)
-            except Exception as e:
-                logger.warning("Idle signal skipped (connection closed?): %s", e)
-                return None
-
-            self.last_activity_time = asyncio.get_event_loop().time()  # avoid repeated resets
-
+        # Idle behavior is disabled for now because idle tool calls were interrupting
+        # normal assistant responses and causing robot motion/emotion when not asked.
         return await wait_for_item(self.output_queue)  # type: ignore[no-any-return]
 
     async def shutdown(self) -> None:
@@ -822,26 +1198,9 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             return fallback
 
     async def send_idle_signal(self, idle_duration: float) -> None:
-        """Send an idle signal to the openai server."""
-        logger.debug("Sending idle signal")
-        self.is_idle_tool_call = True
-        timestamp_msg = f"[Idle time update: {self.format_timestamp()} - No activity for {idle_duration:.1f}s] You've been idle for a while. Feel free to get creative - dance, show an emotion, look around, do nothing, or just be yourself!"
-        if not self.connection:
-            logger.debug("No connection, cannot send idle signal")
-            return
-        await self.connection.conversation.item.create(
-            item={
-                "type": "message",
-                "role": "user",
-                "content": [{"type": "input_text", "text": timestamp_msg}],
-            },
-        )
-        await self.connection.response.create(
-            response={
-                "instructions": "You MUST respond with function calls only - no speech or text. Choose appropriate actions for idle behavior.",
-                "tool_choice": "required",
-            },
-        )
+        """Idle behavior is disabled for now to avoid interrupting active assistant replies."""
+        logger.debug("Idle behavior disabled; skipping idle signal.")
+        return
 
     def _persist_api_key_if_needed(self) -> None:
         """Persist the API key into `.env` inside `instance_path/` when appropriate.

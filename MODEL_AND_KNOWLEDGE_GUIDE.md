@@ -1,395 +1,181 @@
 # Model, Architecture, and Adding Custom Knowledge
 
-This guide explains what AI model is being used, how the system works, and how to easily add your own knowledge base (like pages of documents) to the robot.
+This guide explains the current Reachy Mini architecture, how prompts and profiles are loaded, and how to add custom knowledge.
 
-## 🤖 Model Being Used
+## 🤖 Current Model Setup
 
-### Primary Model: **GPT-Realtime**
+### Primary Model
+- **Default model**: `gpt-realtime`
+- Configured by `MODEL_NAME` in `.env`
+- Used for OpenAI Realtime audio sessions, including speech transcription and TTS
 
-- **Default Model**: `gpt-realtime` (OpenAI's real-time API model)
-- **Configurable**: You can change it via the `MODEL_NAME` environment variable in `.env`
-- **Voice Model**: Uses `gpt-4o-transcribe` for speech-to-text transcription
-- **Vision Model**: 
-  - Default: Uses `gpt-realtime` vision capabilities when camera tool is used
-  - Optional: Can use local `SmolVLM2-2.2B-Instruct` model with `--local-vision` flag
+### Hybrid Local Brain
+- Optional hybrid mode uses a local LLM server for text generation while still using OpenAI Realtime for audio I/O.
+- Enable it by setting:
+  - `REACHY_MINI_LOCAL_BRAIN_BASE_URL=http://127.0.0.1:8080/v1`
+  - `REACHY_MINI_LOCAL_BRAIN_MODEL=your_model_name_here`
+- The local brain must expose an OpenAI-compatible `/v1/chat/completions` endpoint.
 
-### Model Configuration
+### Optional OpenClaw Wrapper
+- If `REACHY_MINI_OPENCLAW_BASE_URL` is set, the app uses the OpenClaw gateway websocket as a wrapper for the local brain.
+- Configure:
+  - `REACHY_MINI_OPENCLAW_BASE_URL`
+  - `REACHY_MINI_OPENCLAW_AGENT`
+  - `REACHY_MINI_OPENCLAW_SESSION_KEY`
+  - `REACHY_MINI_OPENCLAW_IDENTITY_PATH`
+  - `REACHY_MINI_OPENCLAW_TOKEN` or `REACHY_MINI_OPENCLAW_PASSWORD`
+- The wrapper connects to OpenClaw and sends chat messages to the configured agent.
 
-The model is configured in `src/reachy_mini_conversation_app/config.py`:
+### Smart Routing
+- The app supports simple/complex model routing via:
+  - `SIMPLE_MODEL`
+  - `COMPLEX_MODEL`
+  - `ENABLE_SMART_ROUTING`
+- When enabled, the app may choose a faster model for short queries and a more capable model for complex queries.
 
-```python
-MODEL_NAME = os.getenv("MODEL_NAME", "gpt-realtime")  # Default
-```
+### Vision
+- Default vision uses the OpenAI realtime vision capability when the camera tool is enabled.
+- Optional local vision model can be configured with `LOCAL_VISION_MODEL` and `--local-vision`.
 
-To use a different model, add to your `.env`:
-```env
-MODEL_NAME=gpt-4o-realtime  # or another OpenAI realtime model
-```
+## 🧠 Prompt and Profile Loading
 
-## 🔄 System Flow & Architecture
+### System prompt layer
+- `REACHY_MINI_SYSTEM_PROMPT` is loaded from `.env` and prepended to the selected profile instructions.
+- If set, it is treated as a strict, highest-priority rule layer.
+- `REACHY_MINI_SYSTEM_PROMPT_FILE` can load the prompt from a file path.
 
-### High-Level Flow
+### Profile selection
+- `REACHY_MINI_CUSTOM_PROFILE` selects a profile folder under `src/reachy_mini_conversation_app/profiles/`.
+- If unset, the app loads the default prompt from `src/reachy_mini_conversation_app/prompts/default_prompt.txt`.
+- If the selected profile is missing or lacks `instructions.txt`, the app exits with an error.
 
-```
-┌─────────────────┐
-│   User Voice    │
-│   (Microphone)  │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────────────────────────┐
-│  Reachy Mini Conversation App      │
-│  ┌───────────────────────────────┐ │
-│  │  OpenAI Realtime API          │ │
-│  │  - Audio Input Processing     │ │
-│  │  - GPT-Realtime Model         │ │
-│  │  - Instructions/Prompt         │ │
-│  │  - Tool Calling               │ │
-│  └───────────────────────────────┘ │
-└────────┬──────────────────────────┘
-         │
-         ├──► Robot Actions (dance, move_head, etc.)
-         ├──► Audio Response (Text-to-Speech)
-         └──► Vision Processing (if camera enabled)
-```
+### Instruction expansion
+- `instructions.txt` may contain placeholders like `[filename]`.
+- These are expanded from `src/reachy_mini_conversation_app/prompts/`.
+- Example: `[identities/witty_identity]` loads `src/reachy_mini_conversation_app/prompts/identities/witty_identity.txt`.
 
-### Detailed Flow
+### Voice selection
+- Profiles may include `voice.txt` to override the default voice.
+- If absent, the default voice is `cedar`.
 
-1. **Audio Input** → User speaks into microphone
-2. **Transcription** → `gpt-4o-transcribe` converts speech to text
-3. **Model Processing** → `gpt-realtime` processes the text with:
-   - **System Instructions** (loaded from profile's `instructions.txt`)
-   - **Available Tools** (dance, move_head, camera, etc.)
-   - **Conversation Context**
-4. **Response Generation** → Model generates:
-   - Text response
-   - Tool calls (if needed)
-   - Audio output (via voice synthesis)
-5. **Robot Actions** → Tools execute robot movements
-6. **Audio Output** → Robot speaks the response
+### Tools and behavior
+- Each profile may define `tools.txt` to list allowed tools.
+- If a custom profile does not include `tools.txt`, the app falls back to the default profile tools.
+- Use `tools.txt` to restrict movement and emotion tools so the assistant stays focused on text answers.
 
-### Key Components
+## 🔄 Architecture Flow
 
-- **`OpenaiRealtimeHandler`**: Manages the OpenAI realtime API connection
-- **`prompts.py`**: Loads and processes instructions from profiles
-- **`tools/core_tools.py`**: Manages available robot tools
-- **`profiles/`**: Contains personality/instruction configurations
+1. User speaks into the microphone.
+2. OpenAI Realtime transcribes speech with `gpt-4o-transcribe`.
+3. The app constructs session instructions from:
+   - optional system prompt layer
+   - selected profile `instructions.txt`
+   - expanded `[filename]` content
+4. The selected brain backend generates a response:
+   - direct OpenAI realtime generation if no local brain is configured
+   - local brain server if `REACHY_MINI_LOCAL_BRAIN_BASE_URL` is configured
+   - OpenClaw gateway if `REACHY_MINI_OPENCLAW_BASE_URL` is configured
+5. The response is converted to audio and played back.
+6. If the model triggers a tool call, the app executes it and may follow up with spoken output.
 
-## 📚 Adding Custom Knowledge (Easy Method)
+## 📂 Key Files
 
-You can easily add pages of knowledge by editing the profile's `instructions.txt` file. The system supports:
+- `src/reachy_mini_conversation_app/config.py` — environment loading and config defaults
+- `src/reachy_mini_conversation_app/prompts.py` — profile loading and prompt expansion
+- `src/reachy_mini_conversation_app/openai_realtime.py` — realtime audio and brain integration
+- `src/reachy_mini_conversation_app/tools/core_tools.py` — tool dispatch and profile tool loading
+- `src/reachy_mini_conversation_app/profiles/<profile>/instructions.txt` — profile-specific knowledge and behavior
+- `src/reachy_mini_conversation_app/profiles/<profile>/tools.txt` — allowed tools for each profile
+- `src/reachy_mini_conversation_app/prompts/` — shared prompt snippets and identity files
 
-1. **Direct text in instructions.txt**
-2. **Modular knowledge files** (using `[filename]` placeholders)
-3. **Custom profiles** for different knowledge domains
+## 📚 Adding Custom Knowledge
 
-### Method 1: Add Knowledge Directly to Instructions
+### Option 1: Add knowledge directly to the profile
 
-**Step 1:** Choose or create a profile
-
-```powershell
-# Edit an existing profile
-# Location: src/reachy_mini_conversation_app/profiles/<profile_name>/instructions.txt
-```
-
-**Step 2:** Add your knowledge at the top of `instructions.txt`:
-
-```text
-## KNOWLEDGE BASE
-
-### Company Information
-[Your page or two of knowledge here - paste it directly]
+Edit `src/reachy_mini_conversation_app/profiles/<profile>/instructions.txt` and add your facts at the top.
 
 Example:
-Our company, TechCorp, was founded in 2020. We specialize in AI robotics.
-Our main products include:
-- Reachy Mini robots
-- Custom AI solutions
-- Educational robotics kits
-
-Our headquarters is located in Paris, France. We have 50 employees and
-serve customers worldwide. Our mission is to make robotics accessible
-to everyone.
-
-### Product Details
-[More knowledge here...]
-
-[identities/witty_identity]  # Keep existing personality traits
-[passion_for_lobster_jokes]  # Keep existing behaviors
-```
-
-**Step 3:** Set the profile in `.env`:
-
-```env
-REACHY_MINI_CUSTOM_PROFILE=your_profile_name
-```
-
-**Step 4:** Restart the conversation app
-
-### Method 2: Create a Knowledge File (Modular Approach)
-
-This is better for organizing large amounts of knowledge.
-
-**Step 1:** Create a knowledge file in the prompts directory:
-
-```powershell
-# Create: src/reachy_mini_conversation_app/prompts/company_knowledge.txt
-```
-
-**Step 2:** Add your knowledge:
 
 ```text
-## Company Knowledge Base
-
-### About TechCorp
-TechCorp was founded in 2020 and specializes in AI robotics.
-We have 50 employees based in Paris, France.
-
-### Products
-- Reachy Mini robots: Educational and research robots
-- Custom AI solutions: Tailored AI implementations
-- Educational kits: Robotics learning materials
-
-### Contact Information
-Email: contact@techcorp.com
-Phone: +33 1 23 45 67 89
-Address: 123 Robotics Street, Paris, France
-```
-
-**Step 3:** Reference it in your profile's `instructions.txt`:
-
-```text
-[company_knowledge]  # This loads the knowledge file
-
-[identities/witty_identity]
-[passion_for_lobster_jokes]
-
-## INSTRUCTIONS
-When asked about the company, refer to the knowledge base above.
-Be accurate and cite specific details when possible.
-```
-
-**Step 4:** The system automatically loads it when the profile is used!
-
-### Method 3: Create a Custom Profile with Knowledge
-
-**Step 1:** Create a new profile directory:
-
-```powershell
-mkdir src\reachy_mini_conversation_app\profiles\my_custom_profile
-```
-
-**Step 2:** Create `instructions.txt`:
-
-```text
-## KNOWLEDGE BASE
-[Paste your pages of knowledge here]
-
-## PERSONALITY
-[identities/witty_identity]
+## HOTEL KNOWLEDGE BASE
+- Check-in time: 2:00 PM
+- Check-out time: 11:00 AM
+- Breakfast: 6:30 AM to 10:00 AM in the dining area
+- Extra towels, pillows, and blankets: available on request at no extra cost
+- Front desk is open 24 hours for guest assistance
 
 ## BEHAVIOR
-When answering questions, use the knowledge base above.
-Be concise but accurate. If you don't know something from the knowledge base,
-say so clearly.
+Answer questions about the hotel directly and clearly.
+Do not make up details or hallucinate hotel policies.
+If the guest asks about something not listed, say "I’m not sure; please ask the front desk."
 ```
 
-**Step 3:** Copy `tools.txt` from default profile:
+### Option 2: Use modular prompt files
 
-```powershell
-copy src\reachy_mini_conversation_app\profiles\default\tools.txt src\reachy_mini_conversation_app\profiles\my_custom_profile\tools.txt
-```
-
-**Step 4:** Set in `.env`:
-
-```env
-REACHY_MINI_CUSTOM_PROFILE=my_custom_profile
-```
-
-### Example: Adding a Product Manual
-
-Let's say you want to add a 2-page product manual:
-
-**File:** `src/reachy_mini_conversation_app/prompts/product_manual.txt`
+Create a file under `src/reachy_mini_conversation_app/prompts/`:
 
 ```text
-## Reachy Mini Product Manual
-
-### Specifications
-- Height: 40cm
-- Weight: 2.5kg
-- Degrees of Freedom: 6 (head movement)
-- Connectivity: USB-C, WiFi
-- Power: 12V DC adapter
-- Operating System: Linux-based
-
-### Features
-1. Real-time audio conversation
-2. Vision processing with camera
-3. Programmable movements
-4. Open source software
-5. Modular design
-
-### Setup Instructions
-1. Connect power adapter
-2. Connect USB-C cable to computer
-3. Install Reachy Mini SDK
-4. Start daemon: reachy-mini-daemon
-5. Run applications
-
-### Troubleshooting
-- If robot doesn't respond: Check daemon is running
-- If audio issues: Verify microphone permissions
-- If connection fails: Restart daemon
+## HOTEL KNOWLEDGE
+- Standard check-in: 2:00 PM
+- Standard check-out: 11:00 AM
+- Extra towels and blankets: available on request
 ```
 
-**In your profile's `instructions.txt`:**
+Then include it in the profile:
 
 ```text
-[product_manual]
+[hotel_knowledge]
 
 [identities/witty_identity]
 
-When users ask about Reachy Mini specifications, features, setup, or troubleshooting,
-refer to the product manual knowledge above. Be specific and accurate.
+When asked about the hotel, answer using the knowledge above.
+If the answer is not in the knowledge base, say "I’m not sure; please ask the front desk."
 ```
 
-## 🎯 Best Practices for Adding Knowledge
+### Option 3: Create a new custom profile
 
-### 1. **Structure Your Knowledge**
-- Use clear headings (`##`, `###`)
-- Organize by topics
-- Use bullet points for lists
+1. Create a folder:
+   - `src/reachy_mini_conversation_app/profiles/my_profile`
+2. Add `instructions.txt` and `tools.txt`.
+3. Set `REACHY_MINI_CUSTOM_PROFILE=my_profile` in `.env`.
 
-### 2. **Keep It Relevant**
-- Focus on information the robot will need
-- Remove unnecessary details
-- Update regularly
+## ✅ Best Practices for Knowledge Prompts
 
-### 3. **Test Your Knowledge**
-- Ask questions about your knowledge base
-- Verify the robot can find and cite information
-- Refine if answers are inaccurate
+- Use clear headings: `##`, `###`
+- Keep facts short and factual
+- Avoid vague or speculative statements
+- Add explicit refusal behavior for out-of-scope questions
+- Test by asking direct questions and verifying answers
 
-### 4. **Use Modular Files**
-- Create separate files for different topics:
-  - `company_info.txt`
-  - `product_specs.txt`
-  - `faq.txt`
-  - `policies.txt`
-
-Then reference them:
-```text
-[company_info]
-[product_specs]
-[faq]
-[policies]
-```
-
-### 5. **Context Instructions**
-Add instructions on how to use the knowledge:
+## 📝 Example: Hotel Knowledge Instructions
 
 ```text
-## KNOWLEDGE USAGE RULES
-- Always refer to the knowledge base when answering questions
-- If information isn't in the knowledge base, say "I don't have that information"
-- Cite specific details from the knowledge base
-- Be accurate and don't make up information
+## HOTEL KNOWLEDGE BASE
+- Check-in time: 2:00 PM
+- Check-out time: 11:00 AM
+- Breakfast: 6:30 AM to 10:00 AM in the dining area
+- Extra towels, pillows, and blankets: available on request at no extra cost
+- Front desk is open 24 hours for guest assistance
+
+## BEHAVIOR
+Answer questions about the hotel directly and clearly.
+Do not make up details or hallucinate hotel policies.
+If the guest asks about something not listed, say "I’m not sure; please ask the front desk."
 ```
 
-## 📝 Quick Reference: File Locations
+## 🧩 How Prompts Are Loaded
 
-```
-src/reachy_mini_conversation_app/
-├── profiles/
-│   ├── default/
-│   │   ├── instructions.txt    ← Edit this or create new profile
-│   │   └── tools.txt
-│   ├── example/
-│   │   ├── instructions.txt
-│   │   └── tools.txt
-│   └── your_profile/           ← Create your own
-│       ├── instructions.txt    ← Add knowledge here
-│       └── tools.txt
-│
-└── prompts/                     ← Shared knowledge files
-    ├── default_prompt.txt
-    ├── company_knowledge.txt    ← Create custom knowledge files here
-    ├── product_manual.txt
-    └── identities/
-        └── witty_identity.txt
-```
+1. `REACHY_MINI_CUSTOM_PROFILE` chooses the profile folder
+2. `instructions.txt` is read from that folder
+3. Any `[filename]` entries are expanded from `src/reachy_mini_conversation_app/prompts/`
+4. Optional system prompt is prepended in a strict rule layer
+5. The full combined prompt is sent to the model
 
-## 🔧 Configuration
+## 🔒 Scope and Hallucination Control
 
-### Set Profile via Environment Variable
+- Use `REACHY_MINI_SYSTEM_PROMPT` to enforce the desired scope
+- Include explicit instructions in `instructions.txt` to avoid hallucination
+- Add a fallback statement like:
+  - `If the information is not in the facts above, say "I’m not sure; please ask the front desk."`
 
-In `.env`:
-```env
-REACHY_MINI_CUSTOM_PROFILE=your_profile_name
-```
-
-### Or Use Gradio UI
-
-1. Open http://127.0.0.1:7860/
-2. Go to "Personality" section
-3. Select your profile
-4. Click "Apply"
-
-## 💡 Example Use Cases
-
-### Use Case 1: Customer Support Robot
-- Add FAQ knowledge base
-- Add product information
-- Add troubleshooting guides
-
-### Use Case 2: Educational Assistant
-- Add curriculum content
-- Add lesson plans
-- Add educational resources
-
-### Use Case 3: Company Information Bot
-- Add company history
-- Add employee directory
-- Add office locations and policies
-
-## 🚀 Quick Start: Add Knowledge in 3 Steps
-
-1. **Edit instructions.txt:**
-   ```powershell
-   notepad src\reachy_mini_conversation_app\profiles\default\instructions.txt
-   ```
-
-2. **Add your knowledge at the top:**
-   ```text
-   ## YOUR KNOWLEDGE
-   [Paste your pages here]
-   
-   [existing content...]
-   ```
-
-3. **Restart the app:**
-   ```powershell
-   # Stop and restart Terminal 2
-   reachy-mini-conversation-app --gradio
-   ```
-
-That's it! The robot now has access to your knowledge.
-
-## 📊 How Knowledge is Loaded
-
-1. App starts → Reads `REACHY_MINI_CUSTOM_PROFILE` from `.env`
-2. Loads `profiles/<profile>/instructions.txt`
-3. Expands `[filename]` placeholders → Loads files from `prompts/`
-4. Sends complete instructions to GPT-Realtime model
-5. Model uses this knowledge in every conversation
-
-The knowledge is **always available** in the model's context, so it can reference it in any conversation!
-
----
-
-**Note:** The model has a token limit, but for 1-2 pages of text, you should be well within limits. For very large knowledge bases (10+ pages), consider:
-- Breaking into multiple modular files
-- Using a vector database (advanced)
-- Summarizing key points
 

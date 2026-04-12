@@ -127,6 +127,20 @@ class Config:
     # Example: REACHY_MINI_LOCAL_BRAIN_BASE_URL=http://localhost:8080/v1
     REACHY_MINI_LOCAL_BRAIN_BASE_URL = os.getenv("REACHY_MINI_LOCAL_BRAIN_BASE_URL")
     REACHY_MINI_LOCAL_BRAIN_MODEL = os.getenv("REACHY_MINI_LOCAL_BRAIN_MODEL", "llama")
+    # Optional OpenClaw wrapper for the hybrid local brain mode.
+    # The app connects directly to the OpenClaw Gateway websocket and uses chat.send.
+    # Example: REACHY_MINI_OPENCLAW_BASE_URL=ws://127.0.0.1:18789
+    # http://127.0.0.1:18789 also works and will be normalized to ws://...
+    REACHY_MINI_OPENCLAW_BASE_URL = os.getenv("REACHY_MINI_OPENCLAW_BASE_URL")
+    REACHY_MINI_OPENCLAW_AGENT = os.getenv("REACHY_MINI_OPENCLAW_AGENT", "main")
+    REACHY_MINI_OPENCLAW_BACKEND_MODEL = os.getenv("REACHY_MINI_OPENCLAW_BACKEND_MODEL")
+    REACHY_MINI_OPENCLAW_TOKEN = os.getenv("REACHY_MINI_OPENCLAW_TOKEN")
+    REACHY_MINI_OPENCLAW_PASSWORD = os.getenv("REACHY_MINI_OPENCLAW_PASSWORD")
+    REACHY_MINI_OPENCLAW_IDENTITY_PATH = os.getenv(
+        "REACHY_MINI_OPENCLAW_IDENTITY_PATH",
+        "~/.openclaw/identity/device.json",
+    )
+    REACHY_MINI_OPENCLAW_SESSION_KEY = os.getenv("REACHY_MINI_OPENCLAW_SESSION_KEY")
     MODEL_NAME = os.getenv("MODEL_NAME", "gpt-realtime")
     # Smart routing: use simple model for quick responses, complex model for deep reasoning
     SIMPLE_MODEL = os.getenv("SIMPLE_MODEL", "gpt-4o-realtime")  # For simple/short responses
@@ -215,7 +229,7 @@ class Config:
                 "'REACHY_MINI_EXTERNAL_TOOLS_DIRECTORY' is not set. "
                 "Using built-in shared tools only."
             )
-        
+
         # Smart routing configuration
         self.ENABLE_SMART_ROUTING = _env_flag("ENABLE_SMART_ROUTING", default=True)
         if self.ENABLE_SMART_ROUTING and self.SIMPLE_MODEL != self.COMPLEX_MODEL:

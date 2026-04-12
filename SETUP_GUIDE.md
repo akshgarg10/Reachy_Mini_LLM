@@ -1,209 +1,114 @@
-# Reachy Mini Conversation App - Setup and Running Guide
+# Setup Guide: Current Reachy Mini Implementation
 
-This guide explains how to run the Reachy Mini Conversation App with the daemon in two separate terminals.
-
-## Prerequisites
-
-1. ✅ Python 3.10+ installed
-2. ✅ Virtual environment created and activated
-3. ✅ Dependencies installed (`pip install -e .`)
-4. ✅ `.env` file created with your `OPENAI_API_KEY`
-5. ✅ Reachy Mini SDK installed (comes with dependencies)
-
-## Quick Start
-
-### Terminal 1: Start the Daemon
-
-The daemon is required for the conversation app to connect to the robot (or simulation).
-
-#### For Simulation Mode (No Physical Robot)
-
-```powershell
-# Navigate to project directory (example path)
-cd "C:\path\to\reachy_mini_conversation_app"
-
-# Activate virtual environment
-.\.venv\Scripts\Activate.ps1
-
-**Alternative: Full MuJoCo Simulation** (requires MuJoCo installation):
-```powershell
-reachy-mini-daemon --sim
-```
-
-#### For Physical Robot
-
-```powershell
-# Navigate to project directory (example path)
-cd "C:\path\to\reachy_mini_conversation_app"
-
-# Activate virtual environment
-.\.venv\Scripts\Activate.ps1
-
-# Start daemon (auto-detects physical robot)
-reachy-mini-daemon
-```
-
-**With custom robot name:**
-```powershell
-reachy-mini-daemon --robot-name my_robot
-```
-
-### Terminal 2: Start the Conversation App
-
-Once the daemon is running in Terminal 1, start the conversation app in a **new terminal window**:
-
-```powershell
-# Navigate to project directory (example path)
-cd "C:\path\to\reachy_mini_conversation_app"
-
-# Activate virtual environment
-.\.venv\Scripts\Activate.ps1
-
-# Start conversation app with Gradio web interface
-reachy-mini-conversation-app --gradio
-```
-
-**Other useful options:**
-```powershell
-# With face tracking (requires mediapipe_vision extra)
-reachy-mini-conversation-app --gradio --head-tracker mediapipe
-
-# Without camera (audio-only)
-reachy-mini-conversation-app --gradio --no-camera
-
-# With debug logging
-reachy-mini-conversation-app --gradio --debug
-```
-
-## Accessing the App
-
-Once both terminals are running:
-
-1. Open your web browser
-2. Navigate to: **http://127.0.0.1:7860/**
-3. You should see the Gradio interface
-
-## Important Notes
-
-### API Key Setup
-
-- The app will read `OPENAI_API_KEY` from your `.env` file
-- If the key is missing from `.env`, you can enter it directly in the Gradio UI textbox
-- Make sure your API key is valid and has credits
-
-### Order of Operations
-
-1. **Always start Terminal 1 (daemon) first**
-2. Wait for the daemon to fully initialize
-3. Then start Terminal 2 (conversation app)
-4. If you get connection errors, restart both in order
-
-### Stopping the Services
-
-- **Terminal 1 (Daemon)**: Press `Ctrl+C` to stop
-- **Terminal 2 (App)**: Press `Ctrl+C` to stop
-- Always stop Terminal 2 first, then Terminal 1
-
-## Troubleshooting
-
-### Connection Timeout Error
-
-If you see:
-```
-TimeoutError: Timeout while waiting for connection with the server.
-```
-
-**Solution:**
-1. Make sure Terminal 1 (daemon) is running
-2. Restart the daemon: Stop it (`Ctrl+C`) and start it again
-3. Wait a few seconds for it to initialize
-4. Then restart Terminal 2 (conversation app)
-
-### API Key Not Working
-
-**Symptoms:**
-- App starts but doesn't respond to voice input
-- Logs show "API key not provided via textbox"
-
-**Solution:**
-1. Check your `.env` file has `OPENAI_API_KEY=your-key-here`
-2. Or enter the API key in the Gradio UI textbox at http://127.0.0.1:7860/
-3. Restart the conversation app after adding the key
-
-### Audio Issues
-
-**Symptoms:**
-- No audio input/output
-- Warnings about "No Reachy Mini Audio USB device found"
-
-**Solution:**
-- This is normal if you don't have a physical robot
-- The app will use your default system audio devices
-- Make sure your microphone is working and not muted
-
-### MuJoCo Required Error
-
-**Symptoms:**
-- Error when using `--sim` flag
-
-**Solution:**
-- Use `--mockup-sim` instead (no MuJoCo required)
-- Or install MuJoCo: `pip install mujoco`
-
-## Complete Example Workflow
-
-### Step-by-Step for First Time Setup
-
-1. **Open Terminal 1:**
-   ```powershell
-   cd "C:\path\to\reachy_mini_conversation_app"
-   .\.venv\Scripts\Activate.ps1
-   reachy-mini-daemon --mockup-sim --headless
-   ```
-   Wait for it to start (you'll see connection messages)
-
-2. **Open Terminal 2 (new window):**
-   ```powershell
-   cd "C:\path\to\reachy_mini_conversation_app"
-   .\.venv\Scripts\Activate.ps1
-   reachy-mini-conversation-app --gradio
-   ```
-   Wait for "Running on local URL: http://127.0.0.1:7860"
-
-3. **Open Browser:**
-   - Go to http://127.0.0.1:7860/
-   - Enter your OpenAI API key if prompted
-   - Start talking!
-
-## Daemon Options Reference
-
-| Option | Description |
-|--------|-------------|
-| `--mockup-sim` | Mockup simulation (no MuJoCo) |
-| `--sim` | Full MuJoCo simulation |
-| `--headless` | Run without GUI |
-| `--robot-name NAME` | Custom robot name |
-| `--log-level DEBUG` | Debug logging |
-
-## Conversation App Options Reference
-
-| Option | Description |
-|--------|-------------|
-| `--gradio` | Launch web UI (required for simulation) |
-| `--head-tracker {yolo,mediapipe}` | Enable face tracking |
-| `--no-camera` | Disable camera (audio-only) |
-| `--local-vision` | Use local vision model |
-| `--debug` | Enable debug logging |
-| `--robot-name NAME` | Match daemon's robot name |
-
-## Need Help?
-
-- Check the main [README.md](README.md) for more details
-- Review terminal logs for error messages
-- Ensure both services are running before testing
-- Make sure your OpenAI API key is valid and has credits
+This guide matches the app’s current hybrid implementation:
+- **OpenAI Realtime** for audio input, speech transcription, and TTS
+- **Optional local brain** for text generation via `REACHY_MINI_LOCAL_BRAIN_BASE_URL`
+- **Optional OpenClaw gateway** wrapper via `REACHY_MINI_OPENCLAW_BASE_URL`
+- **Reachy daemon** for robot simulation or real hardware
+- **Gradio conversation app** for the UI
 
 ---
 
-**Last Updated:** Based on working setup with mockup simulation mode
+## Prerequisites
 
+- A working Python virtual environment in `./.venv` created from the repository root
+- Your repository checkout in the folder where you are running the app
+- `OPENAI_API_KEY` for OpenAI Realtime
+- Optional local model server that offers an OpenAI-compatible `/v1/chat/completions` endpoint
+- Optional OpenClaw daemon if using OpenClaw as a backend wrapper
+
+---
+
+## 0) Configure `.env`
+
+The repo loads `.env` from the current working directory or any parent directory, so ensure the file exists in the repo root.
+
+Minimal `.env` for OpenAI Realtime only:
+
+```env
+OPENAI_API_KEY=your_openai_api_key
+MODEL_NAME="gpt-realtime"
+REACHY_MINI_CUSTOM_PROFILE=""
+```
+
+Hybrid local brain example:
+
+```env
+OPENAI_API_KEY=your_openai_api_key
+MODEL_NAME="gpt-realtime"
+REACHY_MINI_CUSTOM_PROFILE=""
+REACHY_MINI_LOCAL_BRAIN_BASE_URL="http://127.0.0.1:8080/v1"
+```
+
+Optional system prompt override:
+
+```env
+REACHY_MINI_SYSTEM_PROMPT="You are a hotel assistant. Only answer hotel, tourism, trip itinerary, or trip guidance questions. Refuse all other topics."
+# or use a file:
+REACHY_MINI_SYSTEM_PROMPT_FILE="path/to/system_prompt.txt"
+```
+
+## 1) Start the local brain server (optional)
+
+If you are using `REACHY_MINI_LOCAL_BRAIN_BASE_URL`, start a compatible local LLM server first.
+
+Verify the server is reachable
+
+Verify chat completions:
+
+```
+
+If you are not using a local brain, the app still uses OpenAI Realtime for both audio and generation.
+
+---
+
+## 2) Start the Reachy daemon
+
+For headless use:
+
+```bash
+cd <repo-root>
+source .venv/bin/activate
+reachy-mini-daemon --mockup-sim
+```
+
+For desktop simulation:
+
+```bash
+cd <repo-root>
+source .venv/bin/activate
+reachy-mini-daemon --sim
+```
+
+---
+
+## 3) Start the conversation app
+
+Run the app with Gradio and no camera for most headless setups:
+
+```bash
+cd <repo-root>
+source .venv/bin/activate
+reachy-mini-conversation-app --gradio --debug --no-camera
+```
+
+Open the web UI:
+- `http://127.0.0.1:7860/`
+
+---
+
+## 4) Validate the app
+
+### Confirm the app is using the expected profile
+- `REACHY_MINI_CUSTOM_PROFILE` selects `src/reachy_mini_conversation_app/profiles/<profile>/instructions.txt`
+- If unset, the default prompt is loaded from `src/reachy_mini_conversation_app/prompts/default_prompt.txt`
+
+### Confirm local brain usage
+- Stop the local brain server and ask a question
+- If the app is running in hybrid mode, it should fail or log a local brain error when the brain endpoint is unavailable
+
+### Confirm OpenClaw usage
+- If `REACHY_MINI_OPENCLAW_BASE_URL` is set, the app connects to the OpenClaw gateway websocket
+- Ensure your OpenClaw identity file exists and the gateway is reachable
+
+---
