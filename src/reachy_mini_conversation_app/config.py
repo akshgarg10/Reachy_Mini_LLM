@@ -140,6 +140,7 @@ class Config:
         "REACHY_MINI_OPENCLAW_IDENTITY_PATH",
         "~/.openclaw/identity/device.json",
     )
+    REACHY_MINI_OPENCLAW_WHATSAPP_CHANNEL = os.getenv("REACHY_MINI_OPENCLAW_WHATSAPP_CHANNEL", "whatsapp")
     REACHY_MINI_OPENCLAW_SESSION_KEY = os.getenv("REACHY_MINI_OPENCLAW_SESSION_KEY")
     MODEL_NAME = os.getenv("MODEL_NAME", "gpt-realtime")
     # Smart routing: use simple model for quick responses, complex model for deep reasoning

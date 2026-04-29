@@ -1,4 +1,5 @@
 import json
+import re
 import time
 import uuid
 import base64
@@ -121,6 +122,8 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         self._openclaw_agent_id = self._normalize_openclaw_agent_id(
             getattr(config, "REACHY_MINI_OPENCLAW_AGENT", "main")
         )
+        self._last_whatsapp_send_request: tuple[str, str] | None = None
+        self._last_whatsapp_send_time: float = 0.0
         self._openclaw_session_key = getattr(
             config,
             "REACHY_MINI_OPENCLAW_SESSION_KEY",
@@ -151,6 +154,43 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         if not t:
             return True
         return any(k in t for k in self._scope_keywords)
+
+    def _normalize_phone_number(self, raw_phone: str) -> str:
+        """Normalize a phone number to E.164 format for WhatsApp send targets."""
+        cleaned = re.sub(r"[^\d+]", "", (raw_phone or "").strip())
+        if cleaned.startswith("00"):
+            cleaned = "+" + cleaned[2:]
+        if not cleaned.startswith("+"):
+            cleaned = "+" + cleaned
+        if not re.fullmatch(r"\+\d{8,15}", cleaned):
+            raise ValueError("Phone number must be in E.164 format, e.g. +15551234567")
+        return cleaned
+
+    def _extract_whatsapp_send_request(self, user_text: str) -> dict[str, str] | None:
+        """Detect a WhatsApp send request and extract phone + message payload."""
+        if not user_text or "whatsapp" not in user_text.lower() or "send" not in user_text.lower():
+            return None
+
+        phone_match = re.search(r"(\+?\d[\d\s().-]{7,}\d)", user_text)
+        if not phone_match:
+            return None
+
+        try:
+            phone = self._normalize_phone_number(phone_match.group(1))
+        except ValueError:
+            return None
+
+        tail = user_text[phone_match.end() :].strip()
+        tail = re.sub(r"^(?:and|that|saying|with|to|please|message|whatsapp|,|:)+\s*", "", tail, flags=re.I)
+        if not tail:
+            prefix = user_text[: phone_match.start()].strip()
+            prefix = re.sub(r"^(?:please\s*)?(?:send|send\s+a|send\s+an|text|message)\s*(?:a\s*)?(?:whatsapp\s*)?(?:message\s*)?(?:to\s*)?", "", prefix, flags=re.I).strip()
+            tail = prefix
+
+        if not tail:
+            return None
+
+        return {"phone": phone, "message": tail}
 
     def _build_chat_completions_url(self, base_url: str) -> str:
         """Normalize base URL to an OpenAI-compatible chat completions endpoint."""
@@ -899,9 +939,51 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
 
                     await self.output_queue.put(AdditionalOutputs({"role": "user", "content": event.transcript}))
 
-                    # Hybrid: local model generates the reply, OpenAI Realtime only speaks it.
-                    if self._local_brain_base_url and self.connection is not None:
-                        if not self._is_in_scope(event.transcript):
+                    # Hybrid: local model or OpenClaw brain generates the reply, OpenAI Realtime only speaks it.
+                    if (self._local_brain_base_url or self._openclaw_enabled) and self.connection is not None:
+                        whatsapp_request = self._extract_whatsapp_send_request(event.transcript)
+                        if whatsapp_request is not None:
+                            same_request = (
+                                self._last_whatsapp_send_request == (whatsapp_request["phone"], whatsapp_request["message"])
+                            )
+                            if same_request and (asyncio.get_event_loop().time() - self._last_whatsapp_send_time) < 10.0:
+                                logger.info(
+                                    "Skipping duplicate WhatsApp send request for %s",
+                                    whatsapp_request["phone"],
+                                )
+                                reply_text = (
+                                    f"I already sent that WhatsApp message to {whatsapp_request['phone']} recently."
+                                )
+                            else:
+                                try:
+                                    logger.info(
+                                        "Sending WhatsApp message to %s: %s",
+                                        whatsapp_request["phone"],
+                                        whatsapp_request["message"],
+                                    )
+                                    tool_result = await dispatch_tool_call(
+                                        "send_whatsapp_message",
+                                        json.dumps(whatsapp_request),
+                                        self.deps,
+                                    )
+                                    if isinstance(tool_result, dict) and tool_result.get("error"):
+                                        reply_text = (
+                                            "Sorry, I couldn't send the WhatsApp message: "
+                                            f"{tool_result.get('error')}"
+                                        )
+                                    else:
+                                        reply_text = (
+                                            f"WhatsApp message sent to {whatsapp_request['phone']}."
+                                        )
+                                        self._last_whatsapp_send_request = (
+                                            whatsapp_request["phone"],
+                                            whatsapp_request["message"],
+                                        )
+                                        self._last_whatsapp_send_time = asyncio.get_event_loop().time()
+                                except Exception as e:
+                                    logger.exception("WhatsApp tool execution failed")
+                                    reply_text = f"Sorry, I couldn't send the WhatsApp message: {e}"
+                        elif not self._is_in_scope(event.transcript):
                             reply_text = (
                                 "I can only help with hotels, tourism, trip planning/guidance, "
                                 "Ask me something within that scope."
