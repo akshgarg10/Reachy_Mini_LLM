@@ -74,17 +74,23 @@ def _read_system_prompt_from_env() -> str:
 
 
 def _build_strict_system_layer(scope_text: str) -> str:
-    """Build a strict layer that forces in-scope only responses."""
+    """Build a system layer that guides responses within scope while allowing greetings."""
     return (
-        "SYSTEM RULES (HIGHEST PRIORITY)\n"
-        "- You MUST follow the Scope below.\n"
-        "- You MUST answer ONLY questions that are clearly within the Scope.\n"
-        "- If the user asks anything outside the Scope (even partially), you MUST refuse.\n"
-        "- Refusal style: say you can only help with the Scope and briefly ask for an in-scope question.\n"
-        "- Do NOT provide general knowledge outside the Scope. Do NOT switch topics.\n"
+        "SYSTEM RULES (IMPORTANT)\n"
+        "- You are friendly and conversational. Feel free to greet and make small talk.\n"
+        "- For casual greetings (how are you, hello, nice to meet you), respond warmly.\n"
+        "- Your main expertise is in the Scope below. Guide conversations toward these topics.\n"
+        "- If the user asks something unrelated to the Scope, politely redirect them to what you can help with.\n"
+        "- Do not abruptly refuse conversations.\n"
         "\n"
-        "SCOPE\n"
+        "MAIN FOCUS AREAS (What you specialize in)\n"
         f"{scope_text.strip()}\n"
+        "\n"
+        "CONVERSATION STYLE\n"
+        "- Start conversations warmly\n"
+        "- Ask follow-up questions to understand what the user needs\n"
+        "- Subtly guide them to topics you can best assist with\n"
+        "- Be honest about limitations but stay positive\n"
     )
 
 

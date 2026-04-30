@@ -89,31 +89,55 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         )
         self._local_brain_model: str = getattr(config, "REACHY_MINI_LOCAL_BRAIN_MODEL", "llama")
         self._dialog: list[dict[str, str]] = []
+        # Keywords that indicate in-scope questions, but also allow greetings
         self._scope_keywords: tuple[str, ...] = (
             "hotel",
             "tourism",
             "trip",
             "itinerary",
             "itenary",
-            "reachy",
-            "reachy mini",
-            "conversation app",
-            "troubleshooting",
+            # "reachy",
+            # "reachy mini",
+            # "conversation app",
+            # "troubleshooting",
+            "help",
+            "assist",
+        )
+        # Greeting keywords that should always be accepted
+        self._greeting_keywords: tuple[str, ...] = (
+            "hello",
+            "hi",
+            "hey",
+            "good morning",
+            "good afternoon",
+            "good evening",
+            "how are you",
+            "how are you doing",
+            "how's it going",
+            "what's up",
+            "nice to meet",
+            "greetings",
+            "howdy",
+            "sup",
         )
 
     def _scoped_response_instructions(self, extra: str) -> str:
-        """Prefix extra instructions with a strict scope reminder."""
+        """Prefix extra instructions with gentle guidance on scope."""
         return (
-            "IMPORTANT: Follow the session instructions and scope restrictions. "
-            "If the user's request is out-of-scope, refuse.\n\n"
+            "Remember: Be conversational and friendly. Greetings and small talk are welcome. "
+            "Guide conversations toward topics you can best help with.\n\n"
             + (extra or "").strip()
         ).strip()
 
     def _is_in_scope(self, user_text: str) -> bool:
-        """Hard gate to prevent out-of-scope answers regardless of model compliance."""
+        """Check if user input is a greeting or in-scope question."""
         t = (user_text or "").strip().lower()
         if not t:
             return True
+        # Always allow greetings
+        if any(k in t for k in self._greeting_keywords):
+            return True
+        # Check if it's an in-scope topic
         return any(k in t for k in self._scope_keywords)
 
     async def _call_local_brain(self, user_text: str) -> str:
@@ -332,6 +356,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                 turn_detection: dict[str, Any] = {
                     "type": "server_vad",
                     "interrupt_response": True,
+                    "silence_duration_ms": 2000,
                 }
                 if self._local_brain_base_url:
                     turn_detection["create_response"] = False
@@ -517,8 +542,8 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     if self._local_brain_base_url and self.connection is not None:
                         if not self._is_in_scope(event.transcript):
                             reply_text = (
-                                "I can only help with hotels, tourism, trip planning/guidance, "
-                                "or Reachy Mini Conversation App usage and troubleshooting. "
+                                "I can only help with hotels, tourism, trip planning/guidance. "
+                                # "or Reachy Mini Conversation App usage and troubleshooting. "
                                 "Ask me something within that scope."
                             )
                         else:
