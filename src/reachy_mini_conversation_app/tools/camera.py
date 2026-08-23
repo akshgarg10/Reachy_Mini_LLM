@@ -15,13 +15,17 @@ class Camera(Tool):
     """Take a picture with the camera and ask a question about it."""
 
     name = "camera"
-    description = "Take a picture with the camera and ask a question about it."
+    description = (
+        "Capture a camera image only when the user explicitly asks about something visible in front of the robot, "
+        "such as what you can see, who is there, or to inspect an object or the surroundings. "
+        "Do not use this for general knowledge, hotel policy, directions, recipes, dating advice, or other non-visual questions."
+    )
     parameters_schema = {
         "type": "object",
         "properties": {
             "question": {
                 "type": "string",
-                "description": "The question to ask about the picture",
+                "description": "A concise visual question about the captured image",
             },
         },
         "required": ["question"],

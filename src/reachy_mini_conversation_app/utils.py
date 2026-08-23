@@ -24,6 +24,24 @@ def parse_args() -> Tuple[argparse.Namespace, list]:  # type: ignore
         help="Use local vision model instead of gpt-realtime vision",
     )
     parser.add_argument("--gradio", default=False, action="store_true", help="Open gradio interface")
+    parser.add_argument(
+        "--no-itinerary-server",
+        default=False,
+        action="store_true",
+        help="Disable the local itinerary QR web server",
+    )
+    parser.add_argument(
+        "--itinerary-display",
+        default=False,
+        action="store_true",
+        help="Open the local itinerary QR display page in the default browser",
+    )
+    parser.add_argument(
+        "--itinerary-open-on-update",
+        default=False,
+        action="store_true",
+        help="Open the local itinerary QR display page when the first itinerary is generated",
+    )
     parser.add_argument("--debug", default=False, action="store_true", help="Enable debug logging")
     parser.add_argument(
         "--robot-name",

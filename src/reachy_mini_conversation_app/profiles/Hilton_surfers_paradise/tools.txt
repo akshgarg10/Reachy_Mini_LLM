@@ -1,0 +1,2 @@
+# No tools enabled for this profile.
+# Hilton concierge answers should come from instructions.txt, not camera or movement tools.

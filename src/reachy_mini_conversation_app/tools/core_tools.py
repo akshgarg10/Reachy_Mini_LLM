@@ -108,7 +108,7 @@ def _try_load_tool(
     """Try to load a tool: first via importlib, then from file if fallback is configured."""
     try:
         importlib.import_module(module_path)
-        return "module"
+        return module_path
     except ModuleNotFoundError:
         if fallback_directory is None:
             raise
@@ -116,7 +116,7 @@ def _try_load_tool(
         if not tool_file.exists():
             raise FileNotFoundError(f"tool file not found at {tool_file}")
         _load_module_from_file(tool_name, tool_file)
-        return "file"
+        return tool_name
 
 
 def _format_error(error: Exception) -> str:
@@ -131,7 +131,7 @@ def _format_error(error: Exception) -> str:
 
 
 # Registry & specs (dynamic)
-def _load_profile_tools() -> None:
+def _load_profile_tools() -> Dict[str, str]:
     """Load tools based on profile's tools.txt file."""
     # Determine which profile to use
     profile = config.REACHY_MINI_CUSTOM_PROFILE or "default"
@@ -202,6 +202,8 @@ def _load_profile_tools() -> None:
                 extra_tools,
             )
 
+    loaded_modules: Dict[str, str] = {}
+
     for tool_name in tool_names:
         loaded = False
         profile_error = None
@@ -209,16 +211,17 @@ def _load_profile_tools() -> None:
 
         # Try profile tool first
         try:
-            source = _try_load_tool(
+            module_name = _try_load_tool(
                 tool_name,
                 module_path=profile_import_path,
                 fallback_directory=config.PROFILES_DIRECTORY,
                 file_subpath=f"{profile}/{tool_name}.py",
             )
-            if source == "file":
+            if module_name == tool_name:
                 logger.info("✓ Loaded external profile tool: %s", tool_name)
             else:
                 logger.info("✓ Loaded core profile tool: %s", tool_name)
+            loaded_modules[tool_name] = module_name
             loaded = True
         except (ModuleNotFoundError, FileNotFoundError) as e:
             if tool_name not in str(e):
@@ -234,16 +237,17 @@ def _load_profile_tools() -> None:
         if not loaded:
             shared_module_path = f"reachy_mini_conversation_app.tools.{tool_name}"
             try:
-                source = _try_load_tool(
+                module_name = _try_load_tool(
                     tool_name,
                     module_path=shared_module_path,
                     fallback_directory=config.TOOLS_DIRECTORY,
                     file_subpath=f"{tool_name}.py",
                 )
-                if source == "file":
+                if module_name == tool_name:
                     logger.info("✓ Loaded external tool: %s", tool_name)
                 else:
                     logger.info("✓ Loaded core tool: %s", tool_name)
+                loaded_modules[tool_name] = module_name
             except (ModuleNotFoundError, FileNotFoundError):
                 if profile_error:
                     logger.error(f"❌ Tool '{tool_name}' also not found in shared tools")
@@ -253,25 +257,55 @@ def _load_profile_tools() -> None:
                 logger.error(f"❌ Failed to load shared tool '{tool_name}': {_format_error(e)}")
                 logger.error(f"  Module path: {shared_module_path}")
 
+    return loaded_modules
 
 
-def _initialize_tools() -> None:
+def _find_tool_class_in_module(module_name: str, tool_name: str) -> type[Tool] | None:
+    """Return the concrete Tool subclass exported by a loaded module for the given tool name."""
+    module = sys.modules.get(module_name)
+    if module is None:
+        return None
+
+    for _, obj in inspect.getmembers(module, inspect.isclass):
+        if obj is Tool or not issubclass(obj, Tool) or inspect.isabstract(obj):
+            continue
+        if getattr(obj, "name", None) == tool_name:
+            return obj
+    return None
+
+
+def _initialize_tools(*, force: bool = False) -> None:
     """Populate registry once, even if module is imported repeatedly."""
     global ALL_TOOLS, ALL_TOOL_SPECS, _TOOLS_INITIALIZED
 
-    if _TOOLS_INITIALIZED:
+    if _TOOLS_INITIALIZED and not force:
         logger.debug("Tools already initialized; skipping reinitialization.")
         return
 
-    _load_profile_tools()
+    loaded_modules = _load_profile_tools()
 
-    ALL_TOOLS = {cls.name: cls() for cls in get_concrete_subclasses(Tool)}  # type: ignore[type-abstract]
+    ALL_TOOLS = {}
+    for tool_name, module_name in loaded_modules.items():
+        tool_cls = _find_tool_class_in_module(module_name, tool_name)
+        if tool_cls is None:
+            logger.warning("⚠️ Loaded module %s did not expose a Tool named %s", module_name, tool_name)
+            continue
+        ALL_TOOLS[tool_name] = tool_cls()
     ALL_TOOL_SPECS = [tool.spec() for tool in ALL_TOOLS.values()]
 
     for tool_name, tool in ALL_TOOLS.items():
         logger.info(f"tool registered: {tool_name} - {tool.description}")
 
     _TOOLS_INITIALIZED = True
+
+
+def reload_tools() -> None:
+    """Rebuild the active tool registry for the current profile."""
+    global ALL_TOOLS, ALL_TOOL_SPECS, _TOOLS_INITIALIZED
+    ALL_TOOLS = {}
+    ALL_TOOL_SPECS = []
+    _TOOLS_INITIALIZED = False
+    _initialize_tools(force=True)
 
 
 _initialize_tools()

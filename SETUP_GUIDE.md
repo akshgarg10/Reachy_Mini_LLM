@@ -32,7 +32,13 @@ cd /path/to/llama.cpp
 ```bash
 cd /path/to/Reachy_Mini_LLM
 source .venv/bin/activate
-reachy-mini-conversation-app --gradio
+REACHY_MINI_LOCAL_BRAIN_BASE_URL=http://127.0.0.1:8080/v1 reachy-mini-conversation-app --gradio --itinerary-open-on-update
 ```
 
 Then open `http://127.0.0.1:7860/`.
+
+The itinerary QR display is served locally at `http://127.0.0.1:8765/display`.
+With `--itinerary-open-on-update`, Chromium opens that display when the first
+guest itinerary is generated. Use `--itinerary-display` instead if you want the
+display open immediately on startup. Reachy Mini updates the QR target at
+`http://<ai-computer-lan-ip>:8765/itinerary/current`.

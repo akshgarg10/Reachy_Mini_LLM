@@ -76,3 +76,33 @@ def test_external_tools_can_be_loaded_without_external_profile(
     core_tools_mod = _reload_core_tools()
 
     assert "ext_ping" in core_tools_mod.ALL_TOOLS
+
+
+def test_reload_tools_clears_stale_tools_after_profile_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reloading tools should drop tools from a previous profile instead of keeping them sticky."""
+    external_profiles_root = tmp_path / "external_profiles"
+    profile_with_tool = external_profiles_root / "with_tool"
+    profile_without_tool = external_profiles_root / "without_tool"
+    profile_with_tool.mkdir(parents=True)
+    profile_without_tool.mkdir(parents=True)
+
+    (profile_with_tool / "instructions.txt").write_text("hello\n", encoding="utf-8")
+    (profile_with_tool / "tools.txt").write_text("dance\n", encoding="utf-8")
+    (profile_without_tool / "instructions.txt").write_text("hello\n", encoding="utf-8")
+    (profile_without_tool / "tools.txt").write_text("# no tools\n", encoding="utf-8")
+
+    monkeypatch.setattr(config_mod.config, "REACHY_MINI_CUSTOM_PROFILE", "with_tool")
+    monkeypatch.setattr(config_mod.config, "PROFILES_DIRECTORY", external_profiles_root)
+    monkeypatch.setattr(config_mod.config, "TOOLS_DIRECTORY", None)
+    monkeypatch.setattr(config_mod.config, "AUTOLOAD_EXTERNAL_TOOLS", False)
+
+    core_tools_mod = _reload_core_tools()
+    assert "dance" in core_tools_mod.ALL_TOOLS
+
+    monkeypatch.setattr(config_mod.config, "REACHY_MINI_CUSTOM_PROFILE", "without_tool")
+    core_tools_mod.reload_tools()
+
+    assert core_tools_mod.ALL_TOOLS == {}
+    assert core_tools_mod.ALL_TOOL_SPECS == []

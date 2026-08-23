@@ -34,6 +34,18 @@ def _env_flag(name: str, default: bool = False) -> bool:
     return default
 
 
+def _env_int(name: str, default: int) -> int:
+    """Parse an integer environment value."""
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        logger.warning("Invalid integer value for %s=%r, using default=%s", name, raw, default)
+        return default
+
+
 def _collect_profile_names(profiles_root: Path) -> set[str]:
     """Return profile folder names from a profiles root directory."""
     if not profiles_root.exists() or not profiles_root.is_dir():
@@ -151,6 +163,15 @@ class Config:
     REACHY_MINI_SYSTEM_PROMPT = os.getenv("REACHY_MINI_SYSTEM_PROMPT")
     REACHY_MINI_SYSTEM_PROMPT_FILE = os.getenv("REACHY_MINI_SYSTEM_PROMPT_FILE")
 
+    # Local itinerary QR service. This is intentionally local-first: the QR target can be a LAN URL
+    # or an explicitly configured public URL if the hotel network cannot reach the AI computer.
+    REACHY_MINI_ITINERARY_SERVER_ENABLED = _env_flag("REACHY_MINI_ITINERARY_SERVER_ENABLED", default=True)
+    REACHY_MINI_ITINERARY_HOST = os.getenv("REACHY_MINI_ITINERARY_HOST", "0.0.0.0")
+    REACHY_MINI_ITINERARY_PORT = _env_int("REACHY_MINI_ITINERARY_PORT", 8765)
+    REACHY_MINI_ITINERARY_PUBLIC_BASE_URL = os.getenv("REACHY_MINI_ITINERARY_PUBLIC_BASE_URL")
+    REACHY_MINI_ITINERARY_AUTO_OPEN = _env_flag("REACHY_MINI_ITINERARY_AUTO_OPEN", default=False)
+    REACHY_MINI_ITINERARY_OPEN_ON_UPDATE = _env_flag("REACHY_MINI_ITINERARY_OPEN_ON_UPDATE", default=False)
+
     logger.debug(f"Custom Profile: {REACHY_MINI_CUSTOM_PROFILE}")
 
     def __init__(self) -> None:
@@ -215,7 +236,7 @@ class Config:
                 "'REACHY_MINI_EXTERNAL_TOOLS_DIRECTORY' is not set. "
                 "Using built-in shared tools only."
             )
-        
+
         # Smart routing configuration
         self.ENABLE_SMART_ROUTING = _env_flag("ENABLE_SMART_ROUTING", default=True)
         if self.ENABLE_SMART_ROUTING and self.SIMPLE_MODEL != self.COMPLEX_MODEL:

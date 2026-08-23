@@ -116,6 +116,12 @@ Some wheels (e.g. PyTorch) are large and require compatible CUDA or CPU buildsâ€
 |----------|-------------|
 | `OPENAI_API_KEY` | Required when using OpenAI. Grants access to the OpenAI realtime endpoint. Not required when using `LOCAL_LLM_BASE_URL`.
 | `LOCAL_LLM_BASE_URL` | Optional. If set, uses a local OpenAI-compatible API (e.g., LocalAI, Ollama) instead of OpenAI. Example: `http://localhost:8080/v1`. When set, `OPENAI_API_KEY` is optional.
+| `REACHY_MINI_LOCAL_BRAIN_BASE_URL` | Optional hybrid mode. Keeps OpenAI Realtime for STT/TTS while sending text replies to a local OpenAI-compatible chat endpoint. Example: `http://127.0.0.1:8080/v1`.
+| `REACHY_MINI_LOCAL_BRAIN_MODEL` | Model name sent to the local chat endpoint in hybrid mode. Defaults to `llama`.
+| `REACHY_MINI_ITINERARY_HOST` | Bind host for the local itinerary QR server. Defaults to `0.0.0.0` so phones on the same network can connect.
+| `REACHY_MINI_ITINERARY_PORT` | Port for the local itinerary QR server. Defaults to `8765`.
+| `REACHY_MINI_ITINERARY_PUBLIC_BASE_URL` | Optional base URL encoded into the QR code. Set this if hotel phones need a specific LAN/public URL.
+| `REACHY_MINI_ITINERARY_OPEN_ON_UPDATE` | Optional. If true, opens the local QR display in the default browser the first time an itinerary is generated.
 | `MODEL_NAME` | Override the realtime model (defaults to `gpt-realtime`). Used for both conversation and vision (unless `--local-vision` flag is used).
 | `HF_HOME` | Cache directory for local Hugging Face downloads (only used with `--local-vision` flag, defaults to `./cache`).
 | `HF_TOKEN` | Optional token for Hugging Face models (only used with `--local-vision` flag, falls back to `huggingface-cli login`).
@@ -161,6 +167,9 @@ You can use a local LLM instead of OpenAI by setting the `LOCAL_LLM_BASE_URL` en
 | `--no-camera` | `False` | Run without camera capture or face tracking. |
 | `--local-vision` | `False` | Use local vision model (SmolVLM2) for periodic image processing instead of gpt-realtime vision. Requires `local_vision` extra to be installed. |
 | `--gradio` | `False` | Launch the Gradio web UI. Without this flag, runs in console mode. Required when running in simulation mode. |
+| `--itinerary-display` | `False` | Open the local QR display page in the default browser for an HDMI/kiosk screen. |
+| `--itinerary-open-on-update` | `False` | Open the local QR display page the first time an itinerary is generated. |
+| `--no-itinerary-server` | `False` | Disable the local itinerary QR web server. |
 | `--debug` | `False` | Enable verbose logging for troubleshooting. |
 
 

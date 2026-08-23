@@ -1,42 +1,135 @@
-import asyncio
-import base64
 import json
-import logging
+import base64
 import random
-from datetime import datetime
+import asyncio
+import logging
+import re
+from typing import Any, Final, Tuple, Literal, Optional
 from pathlib import Path
-from typing import Any, Final, Literal, Optional, Tuple
+from datetime import datetime
 
 import cv2
-import gradio as gr
 import httpx
 import numpy as np
+import gradio as gr
 from openai import AsyncOpenAI
-from fastrtc import AdditionalOutputs, AsyncStreamHandler, audio_to_int16, wait_for_item
+from fastrtc import AdditionalOutputs, AsyncStreamHandler, wait_for_item, audio_to_int16
 from numpy.typing import NDArray
 from scipy.signal import resample
 from websockets.exceptions import ConnectionClosedError
 
 from reachy_mini_conversation_app.config import config
-from reachy_mini_conversation_app.prompts import get_session_instructions, get_session_voice
+from reachy_mini_conversation_app.prompts import get_session_voice, get_session_instructions
 from reachy_mini_conversation_app.query_classifier import classify_query
 from reachy_mini_conversation_app.tools.core_tools import (
     ToolDependencies,
-    dispatch_tool_call,
     get_tool_specs,
+    dispatch_tool_call,
+    reload_tools,
 )
+from reachy_mini_conversation_app.itinerary_service import ItineraryService
 
 
 logger = logging.getLogger(__name__)
 
 OPEN_AI_INPUT_SAMPLE_RATE: Final[Literal[24000]] = 24000
 OPEN_AI_OUTPUT_SAMPLE_RATE: Final[Literal[24000]] = 24000
+ITINERARY_SCREEN_INSTRUCTIONS: Final[str] = (
+    "You are preparing a guest itinerary for a phone screen.\n"
+    "- Return the complete itinerary content only.\n"
+    "- If the user asks to change an existing itinerary, revise the previous itinerary from the conversation history.\n"
+    "- Include a short title, clear timings, locations, and practical notes.\n"
+    "- Keep it useful for a hotel guest and concise enough to read on a phone.\n"
+    "- Do not mention QR codes, screens, local servers, or implementation details."
+)
+ITINERARY_REQUEST_KEYWORDS: Final[tuple[str, ...]] = (
+    "itinerary",
+    "itenary",
+    "itinary",
+    "itenerary",
+    "iterinary",
+    "trip plan",
+    "travel plan",
+    "travel schedule",
+    "tour plan",
+    "tourist plan",
+    "activity plan",
+    "day plan",
+    "plan my day",
+    "plan our day",
+    "plan a day",
+    "plan for today",
+    "plan for tomorrow",
+    "make me a plan",
+    "things to do",
+    "places to visit",
+    "where should i go",
+    "what should i do",
+    "what can i do",
+    "recommend things",
+    "nearby attractions",
+    "schedule for",
+)
+ITINERARY_PLAN_CONTEXT_KEYWORDS: Final[tuple[str, ...]] = (
+    "today",
+    "tomorrow",
+    "morning",
+    "afternoon",
+    "evening",
+    "day",
+    "trip",
+    "tour",
+    "tourism",
+    "visit",
+    "nearby",
+    "attractions",
+    "activities",
+)
+ITINERARY_UPDATE_ACTION_KEYWORDS: Final[tuple[str, ...]] = (
+    "add",
+    "remove",
+    "replace",
+    "swap",
+    "change",
+    "modify",
+    "update",
+    "include",
+    "exclude",
+    "instead",
+    "make it",
+    "make that",
+)
+ITINERARY_UPDATE_PREFERENCE_KEYWORDS: Final[tuple[str, ...]] = (
+    "earlier",
+    "later",
+    "shorter",
+    "longer",
+    "family",
+    "kids",
+    "budget",
+    "walking",
+    "accessible",
+)
+ITINERARY_REFERENCE_KEYWORDS: Final[tuple[str, ...]] = (
+    "it",
+    "that",
+    "plan",
+    "itinerary",
+    "itenary",
+    "schedule",
+)
 
 
 class OpenaiRealtimeHandler(AsyncStreamHandler):
     """An OpenAI realtime handler for fastrtc Stream."""
 
-    def __init__(self, deps: ToolDependencies, gradio_mode: bool = False, instance_path: Optional[str] = None):
+    def __init__(
+        self,
+        deps: ToolDependencies,
+        gradio_mode: bool = False,
+        instance_path: Optional[str] = None,
+        itinerary_service: ItineraryService | None = None,
+    ):
         """Initialize the handler."""
         super().__init__(
             expected_layout="mono",
@@ -49,6 +142,10 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         self.input_sample_rate: Literal[24000] = self.input_sample_rate
 
         self.deps = deps
+        try:
+            reload_tools()
+        except Exception as e:
+            logger.warning("Failed to refresh tools during handler init: %s", e)
 
         # Override type annotations for OpenAI strict typing (only for values used in API)
         self.output_sample_rate = OPEN_AI_OUTPUT_SAMPLE_RATE
@@ -60,8 +157,12 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         self.last_activity_time = asyncio.get_event_loop().time()
         self.start_time = asyncio.get_event_loop().time()
         self.is_idle_tool_call = False
+        self._ignore_additional_idle_tool_calls = False
+        self._assistant_response_in_progress = False
+        self._tool_calls_this_turn = 0
         self.gradio_mode = gradio_mode
         self.instance_path = instance_path
+        self.itinerary_service = itinerary_service
         # Track how the API key was provided (env vs textbox) and its value
         self._key_source: Literal["env", "textbox"] = "env"
         self._provided_api_key: str | None = None
@@ -92,18 +193,35 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         # Keywords that indicate in-scope questions, but also allow greetings
         self._scope_keywords: tuple[str, ...] = (
             "hotel",
+            "breakfast",
+            "check in",
+            "check-in",
+            "check out",
+            "checkout",
+            "restaurant",
+            "room",
+            "parking",
+            "pool",
+            "gym",
+            "spa",
+            "amenities",
+            "concierge",
+            "reservation",
+            "booking",
+            "lobby",
+            "transport",
+            "taxi",
+            "airport",
+            "nearby",
+            "local",
+            "directions",
+            "museum",
             "tourism",
             "trip",
             "itinerary",
             "itenary",
-            # "reachy",
-            # "reachy mini",
-            # "conversation app",
-            # "troubleshooting",
-            "help",
-            "assist",
         )
-        # Greeting keywords that should always be accepted
+        # Greeting keywords that should be accepted only when the user is doing greeting-only small talk.
         self._greeting_keywords: tuple[str, ...] = (
             "hello",
             "hi",
@@ -111,14 +229,39 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             "good morning",
             "good afternoon",
             "good evening",
+            "greetings",
+            "howdy",
+            "sup",
+        )
+        self._small_talk_keywords: tuple[str, ...] = (
             "how are you",
             "how are you doing",
             "how's it going",
             "what's up",
             "nice to meet",
-            "greetings",
-            "howdy",
-            "sup",
+            "thanks",
+            "thank you",
+            "cheers",
+            "i'm good",
+            "im good",
+            "doing well",
+            "doing good",
+            "all good",
+            "good thanks",
+            "fine thanks",
+        )
+        self._capability_keywords: tuple[str, ...] = (
+            "what can you help me with",
+            "what can you help with",
+            "what can help me today",
+            "what can help me",
+            "how can you help me",
+            "how can you help",
+            "what can you do",
+            "what do you do",
+            "what are you able to do",
+            "what are you able to help with",
+            "can you help me today",
         )
 
     def _scoped_response_instructions(self, extra: str) -> str:
@@ -129,18 +272,233 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             + (extra or "").strip()
         ).strip()
 
+    @staticmethod
+    def _matches_keyword(text: str, keyword: str) -> bool:
+        """Return whether a keyword or phrase appears as whole words in text."""
+        escaped = re.escape(keyword.strip().lower()).replace(r"\ ", r"\s+")
+        return re.search(rf"(?<!\w){escaped}(?!\w)", text) is not None
+
+    @staticmethod
+    def _normalize_small_talk_text(text: str) -> str:
+        """Normalize punctuation-heavy greeting text for conservative small-talk matching."""
+        normalized = re.sub(r"[^a-z0-9']+", " ", (text or "").strip().lower())
+        return re.sub(r"\s+", " ", normalized).strip()
+
+    def _strip_leading_phrase(self, text: str, phrases: tuple[str, ...]) -> str:
+        """Remove one leading phrase if present, returning the remaining text."""
+        for phrase in sorted(phrases, key=len, reverse=True):
+            escaped = re.escape(phrase).replace(r"\ ", r"\s+")
+            stripped = re.sub(rf"^{escaped}(?:\b|$)", "", text, count=1).strip()
+            if stripped != text:
+                return stripped
+        return text
+
+    def _is_small_talk_only(self, user_text: str) -> bool:
+        """Return whether the utterance is only a greeting/small-talk opener and nothing else."""
+        t = self._normalize_small_talk_text(user_text)
+        if not t:
+            return True
+
+        if t in self._greeting_keywords or t in self._small_talk_keywords:
+            return True
+
+        remaining = self._strip_leading_phrase(t, self._greeting_keywords)
+        if remaining == t:
+            return False
+
+        remaining = re.sub(r"^(there|mate|friend|reachy|reachy mini|bot)\b", "", remaining).strip()
+        if not remaining:
+            return True
+
+        return remaining in self._small_talk_keywords
+
     def _is_in_scope(self, user_text: str) -> bool:
         """Check if user input is a greeting or in-scope question."""
         t = (user_text or "").strip().lower()
         if not t:
             return True
-        # Always allow greetings
-        if any(k in t for k in self._greeting_keywords):
+        # Allow only pure greetings/small talk, not arbitrary off-scope requests that start with "hey" or "hi".
+        if self._is_small_talk_only(t):
             return True
         # Check if it's an in-scope topic
-        return any(k in t for k in self._scope_keywords)
+        return any(self._matches_keyword(t, keyword) for keyword in self._scope_keywords)
 
-    async def _call_local_brain(self, user_text: str) -> str:
+    def _is_itinerary_request(self, user_text: str) -> bool:
+        """Return whether this transcript should create or update the itinerary page."""
+        t = (user_text or "").strip().lower()
+        if not t:
+            return False
+        if any(keyword in t for keyword in ITINERARY_REQUEST_KEYWORDS):
+            return True
+        if "plan" in t and any(keyword in t for keyword in ITINERARY_PLAN_CONTEXT_KEYWORDS):
+            return True
+        if self.itinerary_service is None or not self.itinerary_service.has_itinerary():
+            return False
+        if any(keyword in t for keyword in ITINERARY_UPDATE_ACTION_KEYWORDS):
+            return True
+        has_preference = any(keyword in t for keyword in ITINERARY_UPDATE_PREFERENCE_KEYWORDS)
+        has_reference = any(keyword in t.split() for keyword in ITINERARY_REFERENCE_KEYWORDS)
+        return has_preference and has_reference
+
+    def _is_capability_question(self, user_text: str) -> bool:
+        """Return whether the user is asking about the assistant's capabilities."""
+        t = (user_text or "").strip().lower()
+        if not t:
+            return False
+        return any(self._matches_keyword(t, keyword) for keyword in self._capability_keywords)
+
+    def _tool_choice_for_current_profile(self) -> str:
+        """Return the safest tool_choice for the currently active profile tools."""
+        return "auto" if get_tool_specs() else "none"
+
+    def _current_tool_names(self) -> set[str]:
+        """Return the active tool names for the current profile/session."""
+        return {
+            str(spec.get("name"))
+            for spec in get_tool_specs()
+            if isinstance(spec.get("name"), str) and spec.get("name")
+        }
+
+    async def _create_realtime_response(self, response: dict[str, Any]) -> None:
+        """Create a realtime response while marking the turn as active."""
+        if self.connection is None:
+            return
+        self._assistant_response_in_progress = True
+        self.last_activity_time = asyncio.get_event_loop().time()
+        await self.connection.response.create(response=response)
+
+    def _capabilities_reply_text(self) -> str:
+        """Return a concise capability description that stays within the hotel domain."""
+        return "I can help with hotel questions, nearby tourism, trip planning, and local guidance."
+
+    def _out_of_scope_reply_text(self) -> str:
+        """Return the fallback reply for out-of-scope requests."""
+        return "I can only help with hotel questions, tourism, trip planning, and local guidance."
+
+    def _guardrail_reply_text(self, user_text: str, *, is_itinerary_turn: bool | None = None) -> str | None:
+        """Return a canned reply when the user asks about capabilities or goes out of scope."""
+        if is_itinerary_turn is None:
+            is_itinerary_turn = self.itinerary_service is not None and self._is_itinerary_request(user_text)
+
+        if self._is_capability_question(user_text):
+            return self._capabilities_reply_text()
+
+        if not self._is_in_scope(user_text) and not is_itinerary_turn:
+            return self._out_of_scope_reply_text()
+
+        return None
+
+    async def _speak_exact_text(self, text: str) -> None:
+        """Ask the realtime model to speak a specific response verbatim."""
+        if self.connection is None:
+            return
+        await self._create_realtime_response(
+            response={
+                "instructions": self._scoped_response_instructions(
+                    "Speak EXACTLY the following text, verbatim, with no additions, paraphrasing, or extra words:\n"
+                    f"{text}"
+                )
+            }
+        )
+
+    async def _publish_itinerary_update(self, *, content: str, source_prompt: str) -> str:
+        """Store a fresh itinerary snapshot and emit the companion UI update."""
+        if self.itinerary_service is None:
+            return "I prepared the itinerary."
+
+        snapshot = self.itinerary_service.update_itinerary(content=content, source_prompt=source_prompt)
+        await self.output_queue.put(
+            AdditionalOutputs(
+                {
+                    "role": "assistant",
+                    "content": (
+                        f"Itinerary page updated: {snapshot.title}\n"
+                        f"QR display: {self.itinerary_service.display_url}\n"
+                        f"Phone page: {self.itinerary_service.phone_url}"
+                    ),
+                }
+            )
+        )
+        return (
+            "I updated the itinerary and put it on the QR screen. "
+            "Scan it to view the latest version on your phone."
+        )
+
+    def _current_itinerary_context(self) -> str:
+        """Return the current itinerary content so update requests can revise it."""
+        if self.itinerary_service is None:
+            return ""
+
+        latest = self.itinerary_service.latest()
+        if not latest.get("has_itinerary"):
+            return ""
+
+        return (
+            "\n\nCURRENT ITINERARY TO REVISE IF NEEDED:\n"
+            f"Title: {latest.get('title', '')}\n"
+            f"Original request: {latest.get('source_prompt', '')}\n"
+            "Content:\n"
+            f"{latest.get('content', '')}"
+        )
+
+    async def _generate_itinerary_with_openai(self, user_text: str) -> str:
+        """Generate itinerary content using the OpenAI Responses API in direct mode."""
+        if getattr(self, "client", None) is None:
+            raise RuntimeError("OpenAI client not initialized")
+
+        response = await self.client.responses.create(
+            model=self._get_active_model(),
+            instructions=get_session_instructions() + "\n\n" + ITINERARY_SCREEN_INSTRUCTIONS,
+            input=(
+                "Create or update a guest itinerary based on the request below.\n\n"
+                f"GUEST REQUEST:\n{user_text.strip()}"
+                + self._current_itinerary_context()
+            ),
+            temperature=0.4,
+            max_output_tokens=900,
+        )
+
+        text = (getattr(response, "output_text", None) or "").strip()
+        if not text:
+            raise RuntimeError("OpenAI returned an empty itinerary response")
+        return text
+
+    async def _create_direct_openai_response(self, user_text: str) -> None:
+        """Create a guarded response when OpenAI Realtime is acting as the text model."""
+        if self.connection is None:
+            return
+
+        is_itinerary_turn = self.itinerary_service is not None and self._is_itinerary_request(user_text)
+        if is_itinerary_turn and self.itinerary_service is not None:
+            try:
+                itinerary_text = await self._generate_itinerary_with_openai(user_text)
+                reply_text = await self._publish_itinerary_update(content=itinerary_text, source_prompt=user_text)
+            except Exception as e:
+                logger.exception("Direct OpenAI itinerary generation failed")
+                reply_text = f"Sorry, I couldn't update the itinerary right now: {e}"
+            await self._speak_exact_text(reply_text)
+            return
+
+        guarded_reply = self._guardrail_reply_text(user_text, is_itinerary_turn=is_itinerary_turn)
+        if guarded_reply is not None:
+            await self._speak_exact_text(guarded_reply)
+            return
+
+        await self._create_realtime_response(
+            response={
+                "instructions": self._scoped_response_instructions(
+                    "Answer the user's latest message while strictly following the session instructions. "
+                    "If the user asks what you can help with, describe only your hotel, tourism, trip-planning, "
+                    "and local-guidance scope. Only use tools when they are genuinely necessary. "
+                    "Do not use the camera unless the user explicitly asks you to look at something visible, "
+                    "describe what you can see, or inspect the surroundings."
+                ),
+                "tool_choice": self._tool_choice_for_current_profile(),
+                "max_tool_calls": 1,
+            }
+        )
+
+    async def _call_local_brain(self, user_text: str, extra_system_instructions: str | None = None) -> str:
         """Call the local OpenAI-compatible chat completions endpoint."""
         if not self._local_brain_base_url:
             raise RuntimeError("Local brain base URL not configured")
@@ -148,7 +506,11 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         self._dialog.append({"role": "user", "content": user_text})
         history = self._dialog[-12:]
 
-        messages: list[dict[str, str]] = [{"role": "system", "content": get_session_instructions()}, *history]
+        system_content = get_session_instructions()
+        if extra_system_instructions:
+            system_content = system_content + "\n\n" + extra_system_instructions.strip()
+
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_content}, *history]
 
         url = self._local_brain_base_url.rstrip("/") + "/chat/completions"
         payload: dict[str, Any] = {
@@ -174,9 +536,30 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         self._dialog.append({"role": "assistant", "content": text})
         return text
 
+    async def _build_hybrid_reply(self, user_text: str) -> str:
+        """Build the spoken reply when OpenAI Realtime is only handling audio."""
+        is_itinerary_turn = self.itinerary_service is not None and self._is_itinerary_request(user_text)
+        guarded_reply = self._guardrail_reply_text(user_text, is_itinerary_turn=is_itinerary_turn)
+        if guarded_reply is not None:
+            return guarded_reply
+
+        if self.itinerary_service is not None and is_itinerary_turn:
+            itinerary_text = await self._call_local_brain(
+                user_text,
+                extra_system_instructions=ITINERARY_SCREEN_INSTRUCTIONS,
+            )
+            return await self._publish_itinerary_update(content=itinerary_text, source_prompt=user_text)
+
+        return await self._call_local_brain(user_text)
+
     def copy(self) -> "OpenaiRealtimeHandler":
         """Create a copy of the handler."""
-        return OpenaiRealtimeHandler(self.deps, self.gradio_mode, self.instance_path)
+        return OpenaiRealtimeHandler(
+            self.deps,
+            self.gradio_mode,
+            self.instance_path,
+            self.itinerary_service,
+        )
 
     async def apply_personality(self, profile: str | None) -> str:
         """Apply a new personality (profile) at runtime if possible.
@@ -193,6 +576,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             from reachy_mini_conversation_app.config import set_custom_profile
 
             set_custom_profile(profile)
+            reload_tools()
             logger.info(
                 "Set custom profile to %r (config=%r)", profile, getattr(_config, "REACHY_MINI_CUSTOM_PROFILE", None)
             )
@@ -207,14 +591,21 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             # Attempt a live update first, then force a full restart to ensure it sticks
             if self.connection is not None:
                 try:
+                    tool_specs = get_tool_specs()
                     await self.connection.session.update(
                         session={
                             "type": "realtime",
                             "instructions": instructions,
                             "audio": {"output": {"voice": voice}},
+                            "tools": tool_specs,  # type: ignore[typeddict-item]
+                            "tool_choice": self._tool_choice_for_current_profile(),
                         },
                     )
-                    logger.info("Applied personality via live update: %s", profile or "built-in default")
+                    logger.info(
+                        "Applied personality via live update: %s (tools=%s)",
+                        profile or "built-in default",
+                        [spec.get("name") for spec in tool_specs],
+                    )
                 except Exception as e:
                     logger.warning("Live update failed; will restart session: %s", e)
 
@@ -357,10 +748,10 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     "type": "server_vad",
                     "interrupt_response": True,
                     "silence_duration_ms": 2000,
+                    "create_response": False,
                 }
-                if self._local_brain_base_url:
-                    turn_detection["create_response"] = False
 
+                tool_specs = get_tool_specs()
                 await conn.session.update(
                     session={
                         "type": "realtime",
@@ -392,15 +783,16 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                                 "voice": get_session_voice(),
                             },
                         },
-                        "tools": get_tool_specs(),  # type: ignore[typeddict-item]
-                        "tool_choice": "auto",
+                        "tools": tool_specs,  # type: ignore[typeddict-item]
+                        "tool_choice": self._tool_choice_for_current_profile(),
                     },
                 )
                 logger.info(
-                    "Realtime session initialized with model=%r profile=%r voice=%r",
+                    "Realtime session initialized with model=%r profile=%r voice=%r tools=%s",
                     model_to_use,
                     getattr(config, "REACHY_MINI_CUSTOM_PROFILE", None),
                     get_session_voice(),
+                    [spec.get("name") for spec in tool_specs],
                 )
                 # Log model info to console for visibility
                 print(f"[Model] Currently using: {model_to_use}")
@@ -427,6 +819,8 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     if self.deps.head_wobbler is not None:
                         self.deps.head_wobbler.reset()
                     self.deps.movement_manager.set_listening(True)
+                    self.last_activity_time = asyncio.get_event_loop().time()
+                    self._assistant_response_in_progress = False
                     logger.debug("User speech started")
 
                 if event.type == "input_audio_buffer.speech_stopped":
@@ -440,6 +834,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     "response.completed",  # text-only completion
                 ):
                     logger.debug("response completed")
+                    self._assistant_response_in_progress = False
                     # After response completes, switch model if needed for next query
                     if self._waiting_for_response_completion and self._pending_model_switch:
                         target_model = self._pending_model_switch
@@ -455,14 +850,17 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
 
                 if event.type == "response.created":
                     logger.debug("Response created")
+                    self._assistant_response_in_progress = True
 
                 if event.type == "response.done":
                     # Doesn't mean the audio is done playing
                     logger.debug("Response done")
+                    self._assistant_response_in_progress = False
 
                 # Handle partial transcription (user speaking in real-time)
                 if event.type == "conversation.item.input_audio_transcription.partial":
                     logger.debug(f"User partial transcript: {event.transcript}")
+                    self.last_activity_time = asyncio.get_event_loop().time()
 
                     # Early model switching: classify partial transcript and switch if needed
                     # This gives us a chance to switch before the query is fully processed
@@ -470,7 +868,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                         if len(event.transcript.strip()) > 10:  # Only classify if we have enough text
                             query_type = classify_query(event.transcript)
                             current_model = self._get_active_model()
-                            
+
                             # If we detect a complex query and we're on simple model, switch immediately
                             if query_type == "complex" and current_model == config.SIMPLE_MODEL:
                                 if not hasattr(self, "_partial_switch_attempted") or not self._partial_switch_attempted:
@@ -501,6 +899,9 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                 # Handle completed transcription (user finished speaking)
                 if event.type == "conversation.item.input_audio_transcription.completed":
                     logger.debug(f"User transcript: {event.transcript}")
+                    self.last_activity_time = asyncio.get_event_loop().time()
+                    self._assistant_response_in_progress = True
+                    self._tool_calls_this_turn = 0
 
                     # Cancel any pending partial emission
                     if self.partial_transcript_task and not self.partial_transcript_task.done():
@@ -519,7 +920,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     if config.ENABLE_SMART_ROUTING and config.SIMPLE_MODEL != config.COMPLEX_MODEL:
                         query_type = classify_query(event.transcript)
                         current_model = self._get_active_model()
-                        
+
                         if query_type == "complex" and current_model == config.SIMPLE_MODEL:
                             logger.info("Complex query detected - will use complex model for next query")
                             print(f"[Model] Query classified as COMPLEX - will switch to {config.COMPLEX_MODEL} after response")
@@ -537,30 +938,19 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                             print(f"[Model] Query classified as {query_type.upper()} - using {current_model}")
 
                     await self.output_queue.put(AdditionalOutputs({"role": "user", "content": event.transcript}))
+                    self._ignore_additional_idle_tool_calls = False
 
                     # Hybrid: local model generates the reply, OpenAI Realtime only speaks it.
                     if self._local_brain_base_url and self.connection is not None:
-                        if not self._is_in_scope(event.transcript):
-                            reply_text = (
-                                "I can only help with hotels, tourism, trip planning/guidance. "
-                                # "or Reachy Mini Conversation App usage and troubleshooting. "
-                                "Ask me something within that scope."
-                            )
-                        else:
-                            try:
-                                reply_text = await self._call_local_brain(event.transcript)
-                            except Exception as e:
-                                logger.exception("Local brain call failed")
-                                reply_text = f"Sorry, my local model failed: {e}"
+                        try:
+                            reply_text = await self._build_hybrid_reply(event.transcript)
+                        except Exception as e:
+                            logger.exception("Local brain call failed")
+                            reply_text = f"Sorry, my local model failed: {e}"
 
-                        await self.connection.response.create(
-                            response={
-                                "instructions": self._scoped_response_instructions(
-                                    "Speak EXACTLY the following text, verbatim, with no additions, paraphrasing, or extra words:\n"
-                                    f"{reply_text}"
-                                )
-                            }
-                        )
+                        await self._speak_exact_text(reply_text)
+                    elif self.connection is not None:
+                        await self._create_direct_openai_response(event.transcript)
 
                 # Handle assistant transcription
                 if event.type in ("response.audio_transcript.done", "response.output_audio_transcript.done"):
@@ -586,9 +976,73 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     args_json_str = getattr(event, "arguments", None)
                     call_id = getattr(event, "call_id", None)
 
+                    if getattr(self, "_ignore_additional_idle_tool_calls", False):
+                        logger.info("Ignoring extra idle tool call until the next user turn: %s", tool_name)
+                        if isinstance(call_id, str):
+                            await self.connection.conversation.item.create(
+                                item={
+                                    "type": "function_call_output",
+                                    "call_id": call_id,
+                                    "output": json.dumps({"ignored": "extra_idle_tool_call"}),
+                                },
+                            )
+                        continue
+
+                    if not self.is_idle_tool_call and self._tool_calls_this_turn >= 1:
+                        logger.info("Ignoring extra user-turn tool call after first tool: %s", tool_name)
+                        if isinstance(call_id, str):
+                            await self.connection.conversation.item.create(
+                                item={
+                                    "type": "function_call_output",
+                                    "call_id": call_id,
+                                    "output": json.dumps({"ignored": "extra_tool_call_after_first"}),
+                                },
+                            )
+                        await self._create_realtime_response(
+                            response={
+                                "instructions": (
+                                    "Answer the user's original request using the information already available. "
+                                    "Do not call any more tools for this turn."
+                                ),
+                                "tool_choice": "none",
+                            }
+                        )
+                        continue
+
                     if not isinstance(tool_name, str) or not isinstance(args_json_str, str):
                         logger.error("Invalid tool call: tool_name=%s, args=%s", tool_name, args_json_str)
                         continue
+
+                    available_tool_names = self._current_tool_names()
+                    if not self.is_idle_tool_call and tool_name not in available_tool_names:
+                        logger.warning(
+                            "Ignoring unavailable tool call for current profile: %s (available=%s)",
+                            tool_name,
+                            sorted(available_tool_names),
+                        )
+                        if isinstance(call_id, str):
+                            await self.connection.conversation.item.create(
+                                item={
+                                    "type": "function_call_output",
+                                    "call_id": call_id,
+                                    "output": json.dumps({"ignored": "unavailable_tool_for_profile"}),
+                                },
+                            )
+                        await self._create_realtime_response(
+                            response={
+                                "instructions": (
+                                    "The requested tool is not available in this profile. "
+                                    "Answer the user's original request directly using the conversation context "
+                                    "and session instructions. Do not call any tools."
+                                ),
+                                "tool_choice": "none",
+                            }
+                        )
+                        continue
+
+                    if not self.is_idle_tool_call:
+                        self._tool_calls_this_turn += 1
+                    self.last_activity_time = asyncio.get_event_loop().time()
 
                     try:
                         tool_result = await dispatch_tool_call(tool_name, args_json_str, self.deps)
@@ -597,6 +1051,13 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     except Exception as e:
                         logger.error("Tool '%s' failed", tool_name)
                         tool_result = {"error": str(e)}
+
+                    try:
+                        tool_args = json.loads(args_json_str or "{}")
+                        if not isinstance(tool_args, dict):
+                            tool_args = {}
+                    except Exception:
+                        tool_args = {}
 
                     # send the tool result back
                     if isinstance(call_id, str):
@@ -624,11 +1085,21 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                         if not isinstance(b64_im, str):
                             logger.warning("Unexpected type for b64_im: %s", type(b64_im))
                             b64_im = str(b64_im)
+                        camera_question = tool_args.get("question")
+                        if not isinstance(camera_question, str) or not camera_question.strip():
+                            camera_question = "Please answer the original visual request using this camera image."
                         await self.connection.conversation.item.create(
                             item={
                                 "type": "message",
                                 "role": "user",
                                 "content": [
+                                    {
+                                        "type": "input_text",
+                                        "text": (
+                                            "Use this camera snapshot to answer the original visual request: "
+                                            f"{camera_question.strip()}"
+                                        ),
+                                    },
                                     {
                                         "type": "input_image",
                                         "image_url": f"data:image/jpeg;base64,{b64_im}",
@@ -660,12 +1131,25 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                     # for other tool calls, let the robot reply out loud
                     if self.is_idle_tool_call:
                         self.is_idle_tool_call = False
+                        self._ignore_additional_idle_tool_calls = True
                     else:
-                        await self.connection.response.create(
-                            response={
-                                "instructions": "Use the tool result just returned and answer concisely in speech.",
-                            },
-                        )
+                        follow_up_response: dict[str, Any] = {
+                            "instructions": (
+                                "Use the tool result just returned and answer concisely in speech. "
+                                "Do not immediately retry the same tool unless the user explicitly asks you to."
+                            ),
+                            "tool_choice": "none",
+                        }
+                        if tool_name == "camera":
+                            follow_up_response = {
+                                "instructions": (
+                                    "Answer the original user request using the camera result that was just attached. "
+                                    "Do not call the camera again for this same request. "
+                                    "If the image is insufficient, say so briefly instead of retrying automatically."
+                                ),
+                                "tool_choice": "none",
+                            }
+                        await self._create_realtime_response(response=follow_up_response)
 
                     # re synchronize the head wobble after a tool call that may have taken some time
                     if self.deps.head_wobbler is not None:
@@ -733,7 +1217,12 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
 
         # Handle idle
         idle_duration = asyncio.get_event_loop().time() - self.last_activity_time
-        if idle_duration > 15.0 and self.deps.movement_manager.is_idle():
+        if (
+            idle_duration > 15.0
+            and self.deps.movement_manager.is_idle()
+            and not self._assistant_response_in_progress
+            and bool(get_tool_specs())
+        ):
             try:
                 await self.send_idle_signal(idle_duration)
             except Exception as e:
@@ -848,8 +1337,13 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
 
     async def send_idle_signal(self, idle_duration: float) -> None:
         """Send an idle signal to the openai server."""
+        if not get_tool_specs():
+            logger.debug("No tools available; skipping idle signal")
+            return
         logger.debug("Sending idle signal")
         self.is_idle_tool_call = True
+        self._ignore_additional_idle_tool_calls = False
+        self._assistant_response_in_progress = True
         timestamp_msg = f"[Idle time update: {self.format_timestamp()} - No activity for {idle_duration:.1f}s] You've been idle for a while. Feel free to get creative - dance, show an emotion, look around, do nothing, or just be yourself!"
         if not self.connection:
             logger.debug("No connection, cannot send idle signal")
@@ -861,10 +1355,14 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
                 "content": [{"type": "input_text", "text": timestamp_msg}],
             },
         )
-        await self.connection.response.create(
+        await self._create_realtime_response(
             response={
-                "instructions": "You MUST respond with function calls only - no speech or text. Choose appropriate actions for idle behavior.",
+                "instructions": (
+                    "You MUST respond with exactly one function call only and no speech or text. "
+                    "Choose a single appropriate idle behavior."
+                ),
                 "tool_choice": "required",
+                "max_tool_calls": 1,
             },
         )
 

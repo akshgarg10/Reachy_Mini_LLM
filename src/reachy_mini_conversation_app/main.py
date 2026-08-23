@@ -44,13 +44,28 @@ def run(
     """Run the Reachy Mini conversation app."""
     # Putting these dependencies here makes the dashboard faster to load when the conversation app is installed
     from reachy_mini_conversation_app.moves import MovementManager
+    from reachy_mini_conversation_app.config import config
     from reachy_mini_conversation_app.console import LocalStream
     from reachy_mini_conversation_app.openai_realtime import OpenaiRealtimeHandler
     from reachy_mini_conversation_app.tools.core_tools import ToolDependencies
+    from reachy_mini_conversation_app.itinerary_service import ItineraryService
     from reachy_mini_conversation_app.audio.head_wobbler import HeadWobbler
 
     logger = setup_logger(args.debug)
     logger.info("Starting Reachy Mini Conversation App")
+
+    itinerary_service: ItineraryService | None = None
+    if config.REACHY_MINI_ITINERARY_SERVER_ENABLED and not args.no_itinerary_server:
+        itinerary_service = ItineraryService(
+            host=config.REACHY_MINI_ITINERARY_HOST,
+            port=config.REACHY_MINI_ITINERARY_PORT,
+            public_base_url=config.REACHY_MINI_ITINERARY_PUBLIC_BASE_URL,
+            open_on_update=args.itinerary_open_on_update or config.REACHY_MINI_ITINERARY_OPEN_ON_UPDATE,
+        )
+        itinerary_service.start()
+        logger.info("Open the HDMI display page at %s", itinerary_service.display_url)
+        if args.itinerary_display or config.REACHY_MINI_ITINERARY_AUTO_OPEN:
+            itinerary_service.open_display(force=True)
 
     if args.no_camera and args.head_tracker is not None:
         logger.warning(
@@ -144,7 +159,12 @@ def run(
     )
     logger.debug(f"Chatbot avatar images: {chatbot.avatar_images}")
 
-    handler = OpenaiRealtimeHandler(deps, gradio_mode=args.gradio, instance_path=instance_path)
+    handler = OpenaiRealtimeHandler(
+        deps,
+        gradio_mode=args.gradio,
+        instance_path=instance_path,
+        itinerary_service=itinerary_service,
+    )
 
     stream_manager: gr.Blocks | LocalStream | None = None
 
@@ -224,6 +244,8 @@ def run(
             camera_worker.stop()
         if vision_manager:
             vision_manager.stop()
+        if itinerary_service is not None:
+            itinerary_service.stop()
 
         # Ensure media is explicitly closed before disconnecting
         try:
