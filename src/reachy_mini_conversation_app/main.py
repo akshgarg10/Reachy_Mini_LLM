@@ -8,6 +8,7 @@ import argparse
 import threading
 from typing import Any, Dict, List, Optional
 
+import httpx
 import gradio as gr
 from fastapi import FastAPI
 from fastrtc import Stream
@@ -48,24 +49,10 @@ def run(
     from reachy_mini_conversation_app.console import LocalStream
     from reachy_mini_conversation_app.openai_realtime import OpenaiRealtimeHandler
     from reachy_mini_conversation_app.tools.core_tools import ToolDependencies
-    from reachy_mini_conversation_app.itinerary_service import ItineraryService
     from reachy_mini_conversation_app.audio.head_wobbler import HeadWobbler
 
     logger = setup_logger(args.debug)
     logger.info("Starting Reachy Mini Conversation App")
-
-    itinerary_service: ItineraryService | None = None
-    if config.REACHY_MINI_ITINERARY_SERVER_ENABLED and not args.no_itinerary_server:
-        itinerary_service = ItineraryService(
-            host=config.REACHY_MINI_ITINERARY_HOST,
-            port=config.REACHY_MINI_ITINERARY_PORT,
-            public_base_url=config.REACHY_MINI_ITINERARY_PUBLIC_BASE_URL,
-            open_on_update=args.itinerary_open_on_update or config.REACHY_MINI_ITINERARY_OPEN_ON_UPDATE,
-        )
-        itinerary_service.start()
-        logger.info("Open the HDMI display page at %s", itinerary_service.display_url)
-        if args.itinerary_display or config.REACHY_MINI_ITINERARY_AUTO_OPEN:
-            itinerary_service.open_display(force=True)
 
     if args.no_camera and args.head_tracker is not None:
         logger.warning(
@@ -73,12 +60,42 @@ def run(
             "Remove --no-camera to enable head tracking."
         )
 
+    if args.local_speech:
+        missing = [
+            name
+            for name, value in (
+                ("REACHY_MINI_LOCAL_BRAIN_BASE_URL", config.REACHY_MINI_LOCAL_BRAIN_BASE_URL),
+                ("REACHY_MINI_PIPER_MODEL_PATH", config.REACHY_MINI_PIPER_MODEL_PATH),
+            )
+            if not value
+        ]
+        if missing:
+            logger.error(
+                "--local-speech requires the following env vars to be set (no OpenAI fallback in this mode): %s",
+                ", ".join(missing),
+            )
+            sys.exit(1)
+
     if robot is None:
         try:
             robot_kwargs = {}
             if args.robot_name is not None:
                 robot_kwargs["robot_name"] = args.robot_name
-            if args.no_camera:
+            if args.robot_host is not None:
+                robot_kwargs["host"] = args.robot_host
+                robot_kwargs["connection_mode"] = "network"
+                if args.gradio:
+                    # --gradio mode streams audio through the browser's mic/speaker
+                    # (fastrtc), not the robot's own hardware, so media can be skipped
+                    # entirely here - only the motor-control channel is needed.
+                    robot_kwargs["media_backend"] = "no_media"
+                else:
+                    # Headless mode drives the robot's own mic/speaker directly via
+                    # robot.media, which for a wireless robot means real GStreamer
+                    # WebRTC (requires the private GStreamer 1.28 build + matching
+                    # gst-plugins-rs webrtc plugin - see SETUP_GUIDE.md).
+                    robot_kwargs["media_backend"] = "default_no_video"
+            elif args.no_camera:
                 # Prevent Reachy SDK from initializing camera hardware/backends.
                 # The SDK treats any media_backend containing "no_video" as audio-only.
                 robot_kwargs["media_backend"] = "default_no_video"
@@ -131,6 +148,26 @@ def run(
         robot.client.disconnect()
         sys.exit(1)
 
+    # The robot's own daemon only runs its wake-up-on-start cycle once, when the
+    # daemon itself boots - not on every client (re)connection, which is what this is.
+    # Without an explicit wake-up here Reachy just stays in whatever pose it was last
+    # left in (folded/resting) every time this app is (re)started.
+    #
+    # Deliberately NOT robot.wake_up() - that goes through the SDK's WebSocket
+    # task-queue (send_task_request/wait_for_task_completion), which completed
+    # without error but never actually reached the motors on this robot (confirmed:
+    # backend_status stayed ready=false/last_alive=null throughout, and nothing moved).
+    # The daemon's own REST API (POST /api/move/play/wake_up - same endpoint the
+    # daemon's dashboard buttons use) reached the motors immediately in testing, so
+    # that's the path used here instead.
+    daemon_host = args.robot_host or "127.0.0.1"
+    try:
+        with httpx.Client(timeout=5.0) as http_client:
+            http_client.post(f"http://{daemon_host}:8000/api/motors/set_mode/enabled")
+            http_client.post(f"http://{daemon_host}:8000/api/move/play/wake_up")
+    except Exception as e:
+        logger.warning(f"Wake-up via daemon REST API failed, continuing anyway: {type(e).__name__}: {e}")
+
     camera_worker, _, vision_manager = handle_vision_stuff(args, robot)
 
     movement_manager = MovementManager(
@@ -140,13 +177,6 @@ def run(
 
     head_wobbler = HeadWobbler(set_speech_offsets=movement_manager.set_speech_offsets)
 
-    deps = ToolDependencies(
-        reachy_mini=robot,
-        movement_manager=movement_manager,
-        camera_worker=camera_worker,
-        vision_manager=vision_manager,
-        head_wobbler=head_wobbler,
-    )
     current_file_path = os.path.dirname(os.path.abspath(__file__))
     logger.debug(f"Current file absolute path: {current_file_path}")
     chatbot = gr.Chatbot(
@@ -159,36 +189,52 @@ def run(
     )
     logger.debug(f"Chatbot avatar images: {chatbot.avatar_images}")
 
-    handler = OpenaiRealtimeHandler(
-        deps,
-        gradio_mode=args.gradio,
-        instance_path=instance_path,
-        itinerary_service=itinerary_service,
-    )
+    if args.local_speech:
+        from reachy_mini_conversation_app.local_speech.handler import LocalSpeechHandler
+
+        handler = LocalSpeechHandler(
+            reachy_mini=robot,
+            movement_manager=movement_manager,
+            head_wobbler=head_wobbler,
+            instance_path=instance_path,
+        )
+    else:
+        deps = ToolDependencies(
+            reachy_mini=robot,
+            movement_manager=movement_manager,
+            camera_worker=camera_worker,
+            vision_manager=vision_manager,
+            head_wobbler=head_wobbler,
+        )
+        handler = OpenaiRealtimeHandler(
+            deps,
+            gradio_mode=args.gradio,
+            instance_path=instance_path,
+        )
 
     stream_manager: gr.Blocks | LocalStream | None = None
 
     if args.gradio:
-        api_key_textbox = gr.Textbox(
-            label="OPENAI API Key",
-            type="password",
-            value=os.getenv("OPENAI_API_KEY") if not get_space() else "",
-        )
+        additional_inputs = [chatbot]
+        personality_ui = None
+        if not args.local_speech:
+            api_key_textbox = gr.Textbox(
+                label="OPENAI API Key",
+                type="password",
+                value=os.getenv("OPENAI_API_KEY") if not get_space() else "",
+            )
 
-        from reachy_mini_conversation_app.gradio_personality import PersonalityUI
+            from reachy_mini_conversation_app.gradio_personality import PersonalityUI
 
-        personality_ui = PersonalityUI()
-        personality_ui.create_components()
+            personality_ui = PersonalityUI()
+            personality_ui.create_components()
+            additional_inputs += [api_key_textbox, *personality_ui.additional_inputs_ordered()]
 
         stream = Stream(
             handler=handler,
             mode="send-receive",
             modality="audio",
-            additional_inputs=[
-                chatbot,
-                api_key_textbox,
-                *personality_ui.additional_inputs_ordered(),
-            ],
+            additional_inputs=additional_inputs,
             additional_outputs=[chatbot],
             additional_outputs_handler=update_chatbot,
             ui_args={"title": "Talk with Reachy Mini"},
@@ -199,7 +245,8 @@ def run(
         else:
             app = settings_app
 
-        personality_ui.wire_events(handler, stream_manager)
+        if personality_ui is not None:
+            personality_ui.wire_events(handler, stream_manager)
 
         app = gr.mount_gradio_app(app, stream.ui, path="/")
     else:
@@ -244,8 +291,6 @@ def run(
             camera_worker.stop()
         if vision_manager:
             vision_manager.stop()
-        if itinerary_service is not None:
-            itinerary_service.stop()
 
         # Ensure media is explicitly closed before disconnecting
         try:

@@ -25,22 +25,11 @@ def parse_args() -> Tuple[argparse.Namespace, list]:  # type: ignore
     )
     parser.add_argument("--gradio", default=False, action="store_true", help="Open gradio interface")
     parser.add_argument(
-        "--no-itinerary-server",
+        "--local-speech",
         default=False,
         action="store_true",
-        help="Disable the local itinerary QR web server",
-    )
-    parser.add_argument(
-        "--itinerary-display",
-        default=False,
-        action="store_true",
-        help="Open the local itinerary QR display page in the default browser",
-    )
-    parser.add_argument(
-        "--itinerary-open-on-update",
-        default=False,
-        action="store_true",
-        help="Open the local itinerary QR display page when the first itinerary is generated",
+        help="Use a fully local speech pipeline (Silero VAD + whisper.cpp STT + local LLM + Piper TTS) "
+        "instead of OpenAI Realtime. Conversation only - no tool-calling in this mode.",
     )
     parser.add_argument("--debug", default=False, action="store_true", help="Enable debug logging")
     parser.add_argument(
@@ -48,6 +37,13 @@ def parse_args() -> Tuple[argparse.Namespace, list]:  # type: ignore
         type=str,
         default=None,
         help="[Optional] Robot name/prefix for Zenoh topics (must match daemon's --robot-name). Only needed for development with multiple robots.",
+    )
+    parser.add_argument(
+        "--robot-host",
+        type=str,
+        default=None,
+        help="[Optional] Hostname or IP of the robot's own daemon, for a wireless-version Reachy Mini "
+        "reachable over the network instead of a USB-tethered/local daemon (e.g. '10.197.63.58').",
     )
     return parser.parse_known_args()
 

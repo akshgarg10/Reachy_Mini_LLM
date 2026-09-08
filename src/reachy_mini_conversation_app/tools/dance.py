@@ -75,7 +75,13 @@ class Dance(Tool):
             move_name = random.choice(list(AVAILABLE_MOVES.keys()))
 
         if move_name not in AVAILABLE_MOVES:
-            return {"error": f"Unknown dance move '{move_name}'. Available: {list(AVAILABLE_MOVES.keys())}"}
+            # A small instruction-tuned model won't always recall an exact move name -
+            # dance anyway with a random move rather than failing the whole request.
+            import random
+
+            requested_name = move_name
+            move_name = random.choice(list(AVAILABLE_MOVES.keys()))
+            logger.info("Unknown dance move '%s', falling back to random: %s", requested_name, move_name)
 
         # Add dance moves to queue
         movement_manager = deps.movement_manager

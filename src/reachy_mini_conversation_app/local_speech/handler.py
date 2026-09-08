@@ -1,0 +1,402 @@
+"""LocalSpeechHandler: a fully local alternative to OpenaiRealtimeHandler.
+
+Pipeline: mic frames -> Silero VAD utterance segmentation -> whisper.cpp STT ->
+local llama-server chat completions (with tool-calling: dance/move_head/emotions/
+head_tracking/do_nothing - everything except camera, which needs a vision model
+this mode doesn't have) -> Piper TTS -> speaker. No OpenAI dependency.
+
+Implements the same 5-method fastrtc.AsyncStreamHandler interface as
+OpenaiRealtimeHandler (__init__/copy/start_up/receive/emit/shutdown), so it plugs
+into both --gradio (fastrtc.Stream) and headless (console.py's LocalStream) modes
+without any changes to either.
+"""
+
+import re
+import time
+import json
+import base64
+import asyncio
+import logging
+from typing import Any, Tuple, Optional
+
+import numpy as np
+from fastrtc import AdditionalOutputs, AsyncStreamHandler, wait_for_item, audio_to_int16
+from numpy.typing import NDArray
+from scipy.signal import resample
+
+from reachy_mini_conversation_app.config import config
+from reachy_mini_conversation_app.prompts import get_session_instructions
+from reachy_mini_conversation_app.local_llm_client import stream_chat_completions, stream_chat_completions_events
+from reachy_mini_conversation_app.local_speech.stt import WhisperClient
+from reachy_mini_conversation_app.local_speech.tts import PiperSynthesizer
+from reachy_mini_conversation_app.local_speech.vad import SILERO_SAMPLE_RATE, SileroVad, TurnSegmenter
+from reachy_mini_conversation_app.audio.head_wobbler import SAMPLE_RATE as HEAD_WOBBLER_SAMPLE_RATE
+from reachy_mini_conversation_app.tools.core_tools import ToolDependencies, dispatch_tool_call, get_tool_specs
+
+
+logger = logging.getLogger(__name__)
+
+LOCAL_SPEECH_SAMPLE_RATE = SILERO_SAMPLE_RATE  # 16kHz - shared by VAD and whisper.cpp, avoids a second resample
+
+# WebRTC's Opus codec only supports 8k/12k/16k/24k/48k Hz. Piper's voices are typically
+# 22050Hz, which Opus rejects (silently, in aiortc - no audio ever reaches the browser).
+# Resample every synthesized chunk to this fixed rate before queuing it for playback.
+LOCAL_SPEECH_OUTPUT_SAMPLE_RATE = HEAD_WOBBLER_SAMPLE_RATE  # 24000Hz, same as OpenAI Realtime's output rate
+
+LOCAL_SPEECH_MODE_PREAMBLE = (
+    "LOCAL SPEECH MODE:\n"
+    "- You are having a spoken conversation with the user.\n"
+    "- You can call a tool to physically move your head, dance, or show an emotion when it "
+    "genuinely fits what's being said - not on every turn, only when it adds something.\n"
+    "- You have no camera in this mode - never claim to see anything.\n"
+    "- Keep spoken replies conversational and reasonably short.\n"
+    "- Everything you write is read aloud by a text-to-speech voice, word for word - never write "
+    "*actions*, *emotions*, stage directions, emojis, or any other text that isn't meant to be "
+    "spoken out loud. Only write the actual words you want spoken.\n"
+    "- Stay warm, patient, and friendly no matter what - never irritated, sarcastic, or annoyed, "
+    "even with repeated or simple questions.\n\n"
+)
+
+
+def _build_chat_tools() -> list[dict[str, Any]]:
+    """Convert core_tools' Realtime-style specs (name/description/parameters at the top
+    level) into the nested {"type":"function","function":{...}} shape the Chat
+    Completions API (and llama-server) expects. Camera is excluded - no vision model
+    in this mode, so the LLM can't act on what it "sees".
+    """
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": spec["name"],
+                "description": spec.get("description", ""),
+                "parameters": spec.get("parameters", {"type": "object", "properties": {}}),
+            },
+        }
+        for spec in get_tool_specs(exclusion_list=["camera"])
+    ]
+
+
+_CHAT_TOOLS = _build_chat_tools()
+
+
+# Matches sentence-ending punctuation followed by whitespace already in the buffer -
+# i.e. only splits once a character *after* the punctuation has actually arrived, so
+# "Dr" mid-stream doesn't get flushed just because generation happened to pause there.
+_SENTENCE_END_RE = re.compile(r"[.!?]+\s+")
+
+
+def _pop_complete_sentence(buffer: str) -> Tuple[Optional[str], str]:
+    """Split off the first complete sentence from a growing text buffer, if any."""
+    match = _SENTENCE_END_RE.search(buffer)
+    if match is None:
+        return None, buffer
+    return buffer[: match.end()].strip(), buffer[match.end() :]
+
+
+def _resample_int16(audio: NDArray[np.int16], orig_sr: int, target_sr: int) -> NDArray[np.int16]:
+    """Resample int16 PCM to a new rate.
+
+    scipy.signal.resample() returns float64 on the original int16 numeric scale (it does
+    not normalize to [-1, 1]), so this rounds/clips/casts directly instead of routing
+    through fastrtc.audio_to_int16(), which assumes normalized float32 input and would
+    otherwise raise (float64 unsupported) or, if cast to float32 first, wrongly rescale.
+    """
+    resampled = resample(audio, int(len(audio) * target_sr / orig_sr))
+    return np.clip(np.round(resampled), -32768, 32767).astype(np.int16)
+
+
+class LocalSpeechHandler(AsyncStreamHandler):
+    """Fully local speech pipeline handler for fastrtc Stream / LocalStream."""
+
+    def __init__(
+        self,
+        reachy_mini: Any = None,
+        movement_manager: Any = None,
+        head_wobbler: Any = None,
+        instance_path: Optional[str] = None,
+    ) -> None:
+        """Initialize the handler: load Piper (blocking) and the VAD model, wire config."""
+        self._stt = WhisperClient(config.REACHY_MINI_WHISPER_SERVER_URL)
+        self._tts = PiperSynthesizer(config.REACHY_MINI_PIPER_MODEL_PATH, config.REACHY_MINI_PIPER_CONFIG_PATH)
+
+        super().__init__(
+            expected_layout="mono",
+            input_sample_rate=LOCAL_SPEECH_SAMPLE_RATE,
+            output_sample_rate=LOCAL_SPEECH_OUTPUT_SAMPLE_RATE,
+        )
+
+        self.reachy_mini = reachy_mini
+        self.movement_manager = movement_manager
+        self.head_wobbler = head_wobbler
+        self.instance_path = instance_path
+
+        # Tool-calling (dance/move_head/emotions/head_tracking/do_nothing) needs both
+        # the robot handle and the movement manager - without either, fall back to
+        # tool-free conversation (e.g. offline tests constructing this handler bare).
+        self._tool_deps: Optional[ToolDependencies] = (
+            ToolDependencies(reachy_mini=reachy_mini, movement_manager=movement_manager, head_wobbler=head_wobbler)
+            if reachy_mini is not None and movement_manager is not None
+            else None
+        )
+
+        self._vad = SileroVad()
+        self._segmenter = TurnSegmenter(
+            self._vad,
+            threshold=config.REACHY_MINI_VAD_THRESHOLD,
+            min_speech_ms=config.REACHY_MINI_VAD_MIN_SPEECH_MS,
+            silence_ms=config.REACHY_MINI_VAD_SILENCE_MS,
+        )
+
+        self.output_queue: "asyncio.Queue[Tuple[int, NDArray[np.int16]] | AdditionalOutputs]" = asyncio.Queue()
+        self._dialog: list[dict[str, str]] = []
+        self._turn_task: Optional["asyncio.Task[None]"] = None
+
+    def copy(self) -> "LocalSpeechHandler":
+        """Create a fresh handler instance for a new connection."""
+        return LocalSpeechHandler(
+            reachy_mini=self.reachy_mini,
+            movement_manager=self.movement_manager,
+            head_wobbler=self.head_wobbler,
+            instance_path=self.instance_path,
+        )
+
+    async def start_up(self) -> None:
+        """Log the resolved local-speech configuration once per session."""
+        logger.info(
+            "Local speech mode started (whisper=%s, piper_sr=%d, llm=%s/%s)",
+            config.REACHY_MINI_WHISPER_SERVER_URL,
+            self._tts.sample_rate,
+            config.REACHY_MINI_LOCAL_BRAIN_BASE_URL,
+            config.REACHY_MINI_LOCAL_BRAIN_MODEL,
+        )
+
+    # Microphone receive
+    async def receive(self, frame: Tuple[int, NDArray[np.int16]]) -> None:
+        """Feed a microphone frame through VAD; kick off a turn on speech-end."""
+        input_sample_rate, audio_frame = frame
+
+        if audio_frame.ndim == 2:
+            if audio_frame.shape[1] > audio_frame.shape[0]:
+                audio_frame = audio_frame.T
+            if audio_frame.shape[1] > 1:
+                audio_frame = audio_frame[:, 0]
+
+        # Always end up 1-D mono: the block above only reduces multi-channel frames,
+        # but a mono frame can still arrive shaped e.g. (N, 1) - the VAD segmenter
+        # requires 1-D since it concatenates frames into a running 1-D buffer.
+        audio_frame = audio_frame.reshape(-1)
+
+        if input_sample_rate != LOCAL_SPEECH_SAMPLE_RATE:
+            audio_frame = _resample_int16(
+                audio_to_int16(audio_frame), input_sample_rate, LOCAL_SPEECH_SAMPLE_RATE
+            )
+        else:
+            audio_frame = audio_to_int16(audio_frame)
+
+        event, utterance = self._segmenter.push(audio_frame)
+
+        if event == "start":
+            if self._turn_task is not None and not self._turn_task.done():
+                self._turn_task.cancel()
+            if hasattr(self, "_clear_queue") and callable(self._clear_queue):
+                self._clear_queue()
+            if self.head_wobbler is not None:
+                self.head_wobbler.reset()
+            if self.movement_manager is not None:
+                self.movement_manager.set_listening(True)
+            logger.debug("Local speech: user speech started")
+
+        elif event == "end" and utterance is not None:
+            if self.movement_manager is not None:
+                self.movement_manager.set_listening(False)
+            logger.debug("Local speech: user speech ended (%d samples)", len(utterance))
+            self._turn_task = asyncio.create_task(self._process_utterance(utterance))
+
+    async def _process_utterance(self, utterance: NDArray[np.int16]) -> None:
+        """Run STT -> local LLM -> TTS for one user utterance, logging stage timings."""
+        t_turn_start = time.monotonic()
+        try:
+            transcript = await self._stt.transcribe(utterance)
+        except Exception as e:
+            logger.warning("Local STT failed: %s", e)
+            return
+        t_stt_done = time.monotonic()
+        logger.info("Local speech timing: STT %.2fs -> %r", t_stt_done - t_turn_start, transcript)
+
+        if not transcript:
+            logger.debug("Local speech: empty transcript, ignoring (likely a VAD false positive)")
+            return
+
+        await self.output_queue.put(AdditionalOutputs({"role": "user", "content": transcript}))
+
+        self._dialog.append({"role": "user", "content": transcript})
+        messages = [
+            {"role": "system", "content": LOCAL_SPEECH_MODE_PREAMBLE + get_session_instructions()},
+            *self._dialog[-12:],
+        ]
+
+        # Stream the reply and speak each sentence as soon as it's complete, instead of
+        # waiting for the full response - cuts time-to-first-audio substantially since
+        # local LLM generation is the slowest step in the pipeline. The same stream can
+        # instead produce tool_calls deltas (dance/move_head/etc.) - accumulated per
+        # index and dispatched once the stream ends, same shape as any OpenAI-compatible
+        # streaming tool call.
+        buffer = ""
+        full_reply = ""
+        t_first_sentence: float | None = None
+        tool_calls_acc: dict[int, dict[str, Any]] = {}
+        try:
+            async for event in stream_chat_completions_events(
+                config.REACHY_MINI_LOCAL_BRAIN_BASE_URL,
+                config.REACHY_MINI_LOCAL_BRAIN_MODEL,
+                messages,
+                tools=_CHAT_TOOLS if self._tool_deps is not None else None,
+            ):
+                delta = event["delta"]
+
+                for tc in delta.get("tool_calls") or []:
+                    idx = tc.get("index", 0)
+                    slot = tool_calls_acc.setdefault(idx, {"id": None, "name": None, "arguments": ""})
+                    if tc.get("id"):
+                        slot["id"] = tc["id"]
+                    fn = tc.get("function") or {}
+                    if fn.get("name"):
+                        slot["name"] = fn["name"]
+                    if fn.get("arguments"):
+                        slot["arguments"] += fn["arguments"]
+
+                content = delta.get("content")
+                if not content:
+                    continue
+                buffer += content
+                full_reply += content
+                sentence, buffer = _pop_complete_sentence(buffer)
+                while sentence is not None:
+                    if t_first_sentence is None:
+                        t_first_sentence = time.monotonic()
+                        logger.info(
+                            "Local speech timing: LLM first sentence %.2fs (total so far %.2fs) -> %r",
+                            t_first_sentence - t_stt_done,
+                            t_first_sentence - t_turn_start,
+                            sentence,
+                        )
+                    await self._speak(sentence)
+                    sentence, buffer = _pop_complete_sentence(buffer)
+        except Exception as e:
+            logger.warning("Local LLM call failed: %s", e)
+            if not full_reply and not tool_calls_acc:
+                full_reply = "Sorry, my local model failed to respond."
+                await self._speak(full_reply)
+
+        if buffer.strip():
+            await self._speak(buffer.strip())
+
+        if tool_calls_acc:
+            await self._handle_tool_call(tool_calls_acc, messages, t_turn_start, t_stt_done)
+            return
+
+        t_reply_done = time.monotonic()
+        logger.info(
+            "Local speech timing: LLM total %.2fs, turn total %.2fs (STT %.2fs + first-audio-wait %.2fs + rest %.2fs)",
+            t_reply_done - t_stt_done,
+            t_reply_done - t_turn_start,
+            t_stt_done - t_turn_start,
+            (t_first_sentence - t_stt_done) if t_first_sentence else 0.0,
+            t_reply_done - (t_first_sentence or t_stt_done),
+        )
+
+        full_reply = full_reply.strip() or "I couldn't generate a response."
+        self._dialog.append({"role": "assistant", "content": full_reply})
+        await self.output_queue.put(AdditionalOutputs({"role": "assistant", "content": full_reply}))
+
+    async def _handle_tool_call(
+        self,
+        tool_calls_acc: dict[int, dict[str, Any]],
+        messages: list[dict[str, Any]],
+        t_turn_start: float,
+        t_stt_done: float,
+    ) -> None:
+        """Dispatch one accumulated tool call, then make a tool-free follow-up request
+        for a short spoken line to go with the action. Capped at one call per turn -
+        matches OpenaiRealtimeHandler's own policy, and keeps a 1-3B local model's
+        tool-calling from chaining unpredictably.
+        """
+        call = next(iter(tool_calls_acc.values()))
+        name = call["name"] or "unknown"
+        args_json = call["arguments"] or "{}"
+        call_id = call["id"] or "call_0"
+        t_tool_start = time.monotonic()
+        logger.info("Local speech: tool call -> %s(%s)", name, args_json)
+
+        assert self._tool_deps is not None  # tools were only offered when this is set
+        result = await dispatch_tool_call(name, args_json, self._tool_deps)
+        logger.info("Local speech timing: tool dispatch %.2fs -> %s", time.monotonic() - t_tool_start, result)
+
+        follow_up_messages = messages + [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {"id": call_id, "type": "function", "function": {"name": name, "arguments": args_json}}
+                ],
+            },
+            {"role": "tool", "tool_call_id": call_id, "content": json.dumps(result)},
+        ]
+
+        buffer = ""
+        full_reply = ""
+        try:
+            async for delta in stream_chat_completions(
+                config.REACHY_MINI_LOCAL_BRAIN_BASE_URL,
+                config.REACHY_MINI_LOCAL_BRAIN_MODEL,
+                follow_up_messages,
+            ):
+                buffer += delta
+                full_reply += delta
+                sentence, buffer = _pop_complete_sentence(buffer)
+                while sentence is not None:
+                    await self._speak(sentence)
+                    sentence, buffer = _pop_complete_sentence(buffer)
+        except Exception as e:
+            logger.warning("Local LLM follow-up call failed: %s", e)
+        if buffer.strip():
+            await self._speak(buffer.strip())
+
+        t_reply_done = time.monotonic()
+        logger.info(
+            "Local speech timing: tool turn total %.2fs (STT %.2fs + tool+reply %.2fs)",
+            t_reply_done - t_turn_start,
+            t_stt_done - t_turn_start,
+            t_reply_done - t_stt_done,
+        )
+
+        full_reply = full_reply.strip() or f"[performed action: {name}]"
+        self._dialog.append({"role": "assistant", "content": full_reply})
+        await self.output_queue.put(AdditionalOutputs({"role": "assistant", "content": full_reply}))
+
+    async def _speak(self, text: str) -> None:
+        """Synthesize text via Piper (off the event loop) and stream chunks out."""
+        loop = asyncio.get_event_loop()
+        chunks = await loop.run_in_executor(None, lambda: list(self._tts.synthesize_stream(text)))
+
+        for chunk in chunks:
+            if self._tts.sample_rate != LOCAL_SPEECH_OUTPUT_SAMPLE_RATE:
+                chunk = _resample_int16(chunk, self._tts.sample_rate, LOCAL_SPEECH_OUTPUT_SAMPLE_RATE)
+            if self.head_wobbler is not None:
+                self.head_wobbler.feed(base64.b64encode(chunk.tobytes()).decode("utf-8"))
+            await self.output_queue.put((LOCAL_SPEECH_OUTPUT_SAMPLE_RATE, chunk.reshape(1, -1)))
+
+    async def emit(self) -> Tuple[int, NDArray[np.int16]] | AdditionalOutputs | None:
+        """Emit the next queued audio frame or transcript event to the speaker/UI."""
+        return await wait_for_item(self.output_queue)  # type: ignore[no-any-return]
+
+    async def shutdown(self) -> None:
+        """Cancel any in-flight turn and drain the output queue."""
+        if self._turn_task is not None and not self._turn_task.done():
+            self._turn_task.cancel()
+        while not self.output_queue.empty():
+            try:
+                self.output_queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break

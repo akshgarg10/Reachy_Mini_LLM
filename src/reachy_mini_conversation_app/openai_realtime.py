@@ -1,15 +1,14 @@
+import re
 import json
 import base64
 import random
 import asyncio
 import logging
-import re
 from typing import Any, Final, Tuple, Literal, Optional
 from pathlib import Path
 from datetime import datetime
 
 import cv2
-import httpx
 import numpy as np
 import gradio as gr
 from openai import AsyncOpenAI
@@ -20,104 +19,20 @@ from websockets.exceptions import ConnectionClosedError
 
 from reachy_mini_conversation_app.config import config
 from reachy_mini_conversation_app.prompts import get_session_voice, get_session_instructions
+from reachy_mini_conversation_app.local_llm_client import call_chat_completions
 from reachy_mini_conversation_app.query_classifier import classify_query
 from reachy_mini_conversation_app.tools.core_tools import (
     ToolDependencies,
+    reload_tools,
     get_tool_specs,
     dispatch_tool_call,
-    reload_tools,
 )
-from reachy_mini_conversation_app.itinerary_service import ItineraryService
 
 
 logger = logging.getLogger(__name__)
 
 OPEN_AI_INPUT_SAMPLE_RATE: Final[Literal[24000]] = 24000
 OPEN_AI_OUTPUT_SAMPLE_RATE: Final[Literal[24000]] = 24000
-ITINERARY_SCREEN_INSTRUCTIONS: Final[str] = (
-    "You are preparing a guest itinerary for a phone screen.\n"
-    "- Return the complete itinerary content only.\n"
-    "- If the user asks to change an existing itinerary, revise the previous itinerary from the conversation history.\n"
-    "- Include a short title, clear timings, locations, and practical notes.\n"
-    "- Keep it useful for a hotel guest and concise enough to read on a phone.\n"
-    "- Do not mention QR codes, screens, local servers, or implementation details."
-)
-ITINERARY_REQUEST_KEYWORDS: Final[tuple[str, ...]] = (
-    "itinerary",
-    "itenary",
-    "itinary",
-    "itenerary",
-    "iterinary",
-    "trip plan",
-    "travel plan",
-    "travel schedule",
-    "tour plan",
-    "tourist plan",
-    "activity plan",
-    "day plan",
-    "plan my day",
-    "plan our day",
-    "plan a day",
-    "plan for today",
-    "plan for tomorrow",
-    "make me a plan",
-    "things to do",
-    "places to visit",
-    "where should i go",
-    "what should i do",
-    "what can i do",
-    "recommend things",
-    "nearby attractions",
-    "schedule for",
-)
-ITINERARY_PLAN_CONTEXT_KEYWORDS: Final[tuple[str, ...]] = (
-    "today",
-    "tomorrow",
-    "morning",
-    "afternoon",
-    "evening",
-    "day",
-    "trip",
-    "tour",
-    "tourism",
-    "visit",
-    "nearby",
-    "attractions",
-    "activities",
-)
-ITINERARY_UPDATE_ACTION_KEYWORDS: Final[tuple[str, ...]] = (
-    "add",
-    "remove",
-    "replace",
-    "swap",
-    "change",
-    "modify",
-    "update",
-    "include",
-    "exclude",
-    "instead",
-    "make it",
-    "make that",
-)
-ITINERARY_UPDATE_PREFERENCE_KEYWORDS: Final[tuple[str, ...]] = (
-    "earlier",
-    "later",
-    "shorter",
-    "longer",
-    "family",
-    "kids",
-    "budget",
-    "walking",
-    "accessible",
-)
-ITINERARY_REFERENCE_KEYWORDS: Final[tuple[str, ...]] = (
-    "it",
-    "that",
-    "plan",
-    "itinerary",
-    "itenary",
-    "schedule",
-)
 
 
 class OpenaiRealtimeHandler(AsyncStreamHandler):
@@ -128,7 +43,6 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         deps: ToolDependencies,
         gradio_mode: bool = False,
         instance_path: Optional[str] = None,
-        itinerary_service: ItineraryService | None = None,
     ):
         """Initialize the handler."""
         super().__init__(
@@ -162,7 +76,6 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         self._tool_calls_this_turn = 0
         self.gradio_mode = gradio_mode
         self.instance_path = instance_path
-        self.itinerary_service = itinerary_service
         # Track how the API key was provided (env vs textbox) and its value
         self._key_source: Literal["env", "textbox"] = "env"
         self._provided_api_key: str | None = None
@@ -218,8 +131,6 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             "museum",
             "tourism",
             "trip",
-            "itinerary",
-            "itenary",
         )
         # Greeting keywords that should be accepted only when the user is doing greeting-only small talk.
         self._greeting_keywords: tuple[str, ...] = (
@@ -323,23 +234,6 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         # Check if it's an in-scope topic
         return any(self._matches_keyword(t, keyword) for keyword in self._scope_keywords)
 
-    def _is_itinerary_request(self, user_text: str) -> bool:
-        """Return whether this transcript should create or update the itinerary page."""
-        t = (user_text or "").strip().lower()
-        if not t:
-            return False
-        if any(keyword in t for keyword in ITINERARY_REQUEST_KEYWORDS):
-            return True
-        if "plan" in t and any(keyword in t for keyword in ITINERARY_PLAN_CONTEXT_KEYWORDS):
-            return True
-        if self.itinerary_service is None or not self.itinerary_service.has_itinerary():
-            return False
-        if any(keyword in t for keyword in ITINERARY_UPDATE_ACTION_KEYWORDS):
-            return True
-        has_preference = any(keyword in t for keyword in ITINERARY_UPDATE_PREFERENCE_KEYWORDS)
-        has_reference = any(keyword in t.split() for keyword in ITINERARY_REFERENCE_KEYWORDS)
-        return has_preference and has_reference
-
     def _is_capability_question(self, user_text: str) -> bool:
         """Return whether the user is asking about the assistant's capabilities."""
         t = (user_text or "").strip().lower()
@@ -375,15 +269,12 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         """Return the fallback reply for out-of-scope requests."""
         return "I can only help with hotel questions, tourism, trip planning, and local guidance."
 
-    def _guardrail_reply_text(self, user_text: str, *, is_itinerary_turn: bool | None = None) -> str | None:
+    def _guardrail_reply_text(self, user_text: str) -> str | None:
         """Return a canned reply when the user asks about capabilities or goes out of scope."""
-        if is_itinerary_turn is None:
-            is_itinerary_turn = self.itinerary_service is not None and self._is_itinerary_request(user_text)
-
         if self._is_capability_question(user_text):
             return self._capabilities_reply_text()
 
-        if not self._is_in_scope(user_text) and not is_itinerary_turn:
+        if not self._is_in_scope(user_text):
             return self._out_of_scope_reply_text()
 
         return None
@@ -401,85 +292,12 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             }
         )
 
-    async def _publish_itinerary_update(self, *, content: str, source_prompt: str) -> str:
-        """Store a fresh itinerary snapshot and emit the companion UI update."""
-        if self.itinerary_service is None:
-            return "I prepared the itinerary."
-
-        snapshot = self.itinerary_service.update_itinerary(content=content, source_prompt=source_prompt)
-        await self.output_queue.put(
-            AdditionalOutputs(
-                {
-                    "role": "assistant",
-                    "content": (
-                        f"Itinerary page updated: {snapshot.title}\n"
-                        f"QR display: {self.itinerary_service.display_url}\n"
-                        f"Phone page: {self.itinerary_service.phone_url}"
-                    ),
-                }
-            )
-        )
-        return (
-            "I updated the itinerary and put it on the QR screen. "
-            "Scan it to view the latest version on your phone."
-        )
-
-    def _current_itinerary_context(self) -> str:
-        """Return the current itinerary content so update requests can revise it."""
-        if self.itinerary_service is None:
-            return ""
-
-        latest = self.itinerary_service.latest()
-        if not latest.get("has_itinerary"):
-            return ""
-
-        return (
-            "\n\nCURRENT ITINERARY TO REVISE IF NEEDED:\n"
-            f"Title: {latest.get('title', '')}\n"
-            f"Original request: {latest.get('source_prompt', '')}\n"
-            "Content:\n"
-            f"{latest.get('content', '')}"
-        )
-
-    async def _generate_itinerary_with_openai(self, user_text: str) -> str:
-        """Generate itinerary content using the OpenAI Responses API in direct mode."""
-        if getattr(self, "client", None) is None:
-            raise RuntimeError("OpenAI client not initialized")
-
-        response = await self.client.responses.create(
-            model=self._get_active_model(),
-            instructions=get_session_instructions() + "\n\n" + ITINERARY_SCREEN_INSTRUCTIONS,
-            input=(
-                "Create or update a guest itinerary based on the request below.\n\n"
-                f"GUEST REQUEST:\n{user_text.strip()}"
-                + self._current_itinerary_context()
-            ),
-            temperature=0.4,
-            max_output_tokens=900,
-        )
-
-        text = (getattr(response, "output_text", None) or "").strip()
-        if not text:
-            raise RuntimeError("OpenAI returned an empty itinerary response")
-        return text
-
     async def _create_direct_openai_response(self, user_text: str) -> None:
         """Create a guarded response when OpenAI Realtime is acting as the text model."""
         if self.connection is None:
             return
 
-        is_itinerary_turn = self.itinerary_service is not None and self._is_itinerary_request(user_text)
-        if is_itinerary_turn and self.itinerary_service is not None:
-            try:
-                itinerary_text = await self._generate_itinerary_with_openai(user_text)
-                reply_text = await self._publish_itinerary_update(content=itinerary_text, source_prompt=user_text)
-            except Exception as e:
-                logger.exception("Direct OpenAI itinerary generation failed")
-                reply_text = f"Sorry, I couldn't update the itinerary right now: {e}"
-            await self._speak_exact_text(reply_text)
-            return
-
-        guarded_reply = self._guardrail_reply_text(user_text, is_itinerary_turn=is_itinerary_turn)
+        guarded_reply = self._guardrail_reply_text(user_text)
         if guarded_reply is not None:
             await self._speak_exact_text(guarded_reply)
             return
@@ -498,7 +316,7 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             }
         )
 
-    async def _call_local_brain(self, user_text: str, extra_system_instructions: str | None = None) -> str:
+    async def _call_local_brain(self, user_text: str) -> str:
         """Call the local OpenAI-compatible chat completions endpoint."""
         if not self._local_brain_base_url:
             raise RuntimeError("Local brain base URL not configured")
@@ -507,29 +325,10 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
         history = self._dialog[-12:]
 
         system_content = get_session_instructions()
-        if extra_system_instructions:
-            system_content = system_content + "\n\n" + extra_system_instructions.strip()
 
         messages: list[dict[str, str]] = [{"role": "system", "content": system_content}, *history]
 
-        url = self._local_brain_base_url.rstrip("/") + "/chat/completions"
-        payload: dict[str, Any] = {
-            "model": self._local_brain_model,
-            "messages": messages,
-            "temperature": 0.4,
-        }
-
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            r = await client.post(url, json=payload)
-            r.raise_for_status()
-            data = r.json()
-
-        try:
-            text = data["choices"][0]["message"]["content"]
-        except Exception as e:
-            raise RuntimeError(f"Unexpected local brain response shape: {data}") from e
-
-        text = (text or "").strip()
+        text = await call_chat_completions(self._local_brain_base_url, self._local_brain_model, messages)
         if not text:
             text = "I couldn't generate a response."
 
@@ -538,17 +337,9 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
 
     async def _build_hybrid_reply(self, user_text: str) -> str:
         """Build the spoken reply when OpenAI Realtime is only handling audio."""
-        is_itinerary_turn = self.itinerary_service is not None and self._is_itinerary_request(user_text)
-        guarded_reply = self._guardrail_reply_text(user_text, is_itinerary_turn=is_itinerary_turn)
+        guarded_reply = self._guardrail_reply_text(user_text)
         if guarded_reply is not None:
             return guarded_reply
-
-        if self.itinerary_service is not None and is_itinerary_turn:
-            itinerary_text = await self._call_local_brain(
-                user_text,
-                extra_system_instructions=ITINERARY_SCREEN_INSTRUCTIONS,
-            )
-            return await self._publish_itinerary_update(content=itinerary_text, source_prompt=user_text)
 
         return await self._call_local_brain(user_text)
 
@@ -558,7 +349,6 @@ class OpenaiRealtimeHandler(AsyncStreamHandler):
             self.deps,
             self.gradio_mode,
             self.instance_path,
-            self.itinerary_service,
         )
 
     async def apply_personality(self, profile: str | None) -> str:

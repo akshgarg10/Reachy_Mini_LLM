@@ -22,6 +22,7 @@ dependencies = [
 
     #OpenAI
     "openai>=2.1",
+    "httpx",
 
     #Reachy mini
     "reachy_mini_dances_library",
@@ -55,6 +56,10 @@ all_vision = [
   "ultralytics",
   "supervision",
   "mediapipe==0.10.14",
+]
+local_speech = [
+  "onnxruntime>=1.17",
+  "piper-tts>=1.2.0",
 ]
 
 [dependency-groups]

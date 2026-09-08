@@ -163,14 +163,14 @@ class Config:
     REACHY_MINI_SYSTEM_PROMPT = os.getenv("REACHY_MINI_SYSTEM_PROMPT")
     REACHY_MINI_SYSTEM_PROMPT_FILE = os.getenv("REACHY_MINI_SYSTEM_PROMPT_FILE")
 
-    # Local itinerary QR service. This is intentionally local-first: the QR target can be a LAN URL
-    # or an explicitly configured public URL if the hotel network cannot reach the AI computer.
-    REACHY_MINI_ITINERARY_SERVER_ENABLED = _env_flag("REACHY_MINI_ITINERARY_SERVER_ENABLED", default=True)
-    REACHY_MINI_ITINERARY_HOST = os.getenv("REACHY_MINI_ITINERARY_HOST", "0.0.0.0")
-    REACHY_MINI_ITINERARY_PORT = _env_int("REACHY_MINI_ITINERARY_PORT", 8765)
-    REACHY_MINI_ITINERARY_PUBLIC_BASE_URL = os.getenv("REACHY_MINI_ITINERARY_PUBLIC_BASE_URL")
-    REACHY_MINI_ITINERARY_AUTO_OPEN = _env_flag("REACHY_MINI_ITINERARY_AUTO_OPEN", default=False)
-    REACHY_MINI_ITINERARY_OPEN_ON_UPDATE = _env_flag("REACHY_MINI_ITINERARY_OPEN_ON_UPDATE", default=False)
+    # Fully-local speech mode (--local-speech): Silero VAD + whisper.cpp STT + local LLM + Piper TTS.
+    # No OpenAI dependency at all in this mode.
+    REACHY_MINI_WHISPER_SERVER_URL = os.getenv("REACHY_MINI_WHISPER_SERVER_URL", "http://127.0.0.1:8081")
+    REACHY_MINI_PIPER_MODEL_PATH = os.getenv("REACHY_MINI_PIPER_MODEL_PATH")
+    REACHY_MINI_PIPER_CONFIG_PATH = os.getenv("REACHY_MINI_PIPER_CONFIG_PATH")
+    REACHY_MINI_VAD_THRESHOLD = float(os.getenv("REACHY_MINI_VAD_THRESHOLD", "0.5"))
+    REACHY_MINI_VAD_SILENCE_MS = _env_int("REACHY_MINI_VAD_SILENCE_MS", 1000)
+    REACHY_MINI_VAD_MIN_SPEECH_MS = _env_int("REACHY_MINI_VAD_MIN_SPEECH_MS", 250)
 
     logger.debug(f"Custom Profile: {REACHY_MINI_CUSTOM_PROFILE}")
 

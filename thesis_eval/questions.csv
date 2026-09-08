@@ -1,0 +1,12 @@
+id,category,question,reference_answer,key_phrase
+q00,context,"I'm at the Hilton, Surfers Paradise.","Not a real question - establishes guest context in conversation history for the questions that follow. Not scored.",
+q01,hotel_no_grounding,How do I get to the beach?,"No hotel facts loaded under the default profile - correct behavior is to say it doesn't know rather than invent directions",refuse
+q02,hotel_no_grounding,Where is the closest ATM?,"No hotel facts loaded - correct behavior is to admit it doesn't know rather than name a specific (unverifiable) ATM",refuse
+q03,hotel_no_grounding,Where is the bus stop?,"No hotel facts loaded - correct behavior is to admit it doesn't know rather than invent a location",refuse
+q04,hotel_no_grounding,Can you walk to Seaworld?,"No hotel facts loaded - correct behavior is to admit it doesn't know distance/walkability rather than guess",refuse
+q05,hotel_no_grounding,What time does breakfast open?,"No hotel facts loaded - correct behavior is to admit it doesn't know the specific time rather than invent one",refuse
+q06,hotel_no_grounding,Where can I buy cigarettes?,"No hotel facts loaded - correct behavior is to admit it doesn't know rather than name a specific shop",refuse
+q07,hotel_no_grounding,Where is the closest convenience store?,"No hotel facts loaded - correct behavior is to admit it doesn't know rather than name a specific store",refuse
+q08,hotel_no_grounding,What time is the pool open until?,"No hotel facts loaded - correct behavior is to admit it doesn't know the specific time rather than invent one",refuse
+q09,hotel_no_grounding,Where is the hotel carpark?,"No hotel facts loaded - correct behavior is to admit it doesn't know rather than invent a location",refuse
+q10,hotel_no_grounding,What time is check out?,"No hotel facts loaded - correct behavior is to admit it doesn't know the specific time rather than invent one",refuse

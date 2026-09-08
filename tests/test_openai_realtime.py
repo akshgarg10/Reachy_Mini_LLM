@@ -1,8 +1,8 @@
 import asyncio
 import logging
+from types import SimpleNamespace
 from typing import Any
 from datetime import datetime, timezone
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -11,7 +11,6 @@ import reachy_mini_conversation_app.openai_realtime as rt_mod
 from reachy_mini_conversation_app.config import config as app_config
 from reachy_mini_conversation_app.openai_realtime import OpenaiRealtimeHandler
 from reachy_mini_conversation_app.tools.core_tools import ToolDependencies
-from reachy_mini_conversation_app.itinerary_service import ItineraryService
 
 
 def _build_handler(loop: asyncio.AbstractEventLoop) -> OpenaiRealtimeHandler:
@@ -242,99 +241,6 @@ async def test_direct_openai_responses_are_manually_guarded() -> None:
         assert "I can help with hotel questions, nearby tourism, trip planning, and local guidance." in instructions
     finally:
         app_config.REACHY_MINI_CUSTOM_PROFILE = original_profile
-
-
-@pytest.mark.asyncio
-async def test_direct_openai_itinerary_updates_service_and_confirms() -> None:
-    """Direct OpenAI itinerary turns should update the service state and speak a confirmation."""
-    service = ItineraryService(
-        host="127.0.0.1",
-        port=8765,
-        public_base_url="http://127.0.0.1:8765",
-    )
-    response_calls: list[dict[str, Any]] = []
-
-    class FakeResponseAPI:
-        async def create(self, **kwargs: Any) -> Any:
-            assert kwargs["model"]
-            assert "Return the complete itinerary content only." in kwargs["instructions"]
-            return SimpleNamespace(output_text="Gold Coast Afternoon\n1:00 Lunch\n3:00 Beach walk")
-
-    class FakeConn:
-        class _Response:
-            async def create(self, **kwargs: Any) -> None:
-                response_calls.append(kwargs)
-
-        response = _Response()
-
-    deps = ToolDependencies(reachy_mini=MagicMock(), movement_manager=MagicMock())
-    handler = rt_mod.OpenaiRealtimeHandler(deps, itinerary_service=service)
-    handler.client = SimpleNamespace(responses=FakeResponseAPI())
-    handler.connection = FakeConn()
-
-    await handler._create_direct_openai_response("Can you make me an itinerary for this afternoon?")
-
-    latest = service.latest()
-    assert latest["has_itinerary"] is True
-    assert latest["version"] == 1
-    assert "Beach walk" in latest["content"]
-    assert len(response_calls) == 1
-    instructions = response_calls[0]["response"]["instructions"]
-    assert "Speak EXACTLY the following text" in instructions
-    assert "I updated the itinerary and put it on the QR screen." in instructions
-
-    output = await handler.output_queue.get()
-    assert isinstance(output, rt_mod.AdditionalOutputs)
-    assert "Itinerary page updated: Gold Coast Afternoon" in output.args[0]["content"]
-
-
-@pytest.mark.asyncio
-async def test_hybrid_itinerary_updates_and_continues(monkeypatch: Any) -> None:
-    """Itinerary turns update the QR page while later hotel questions keep using the local brain."""
-    service = ItineraryService(
-        host="127.0.0.1",
-        port=8765,
-        public_base_url="http://127.0.0.1:8765",
-    )
-    deps = ToolDependencies(reachy_mini=MagicMock(), movement_manager=MagicMock())
-    handler = rt_mod.OpenaiRealtimeHandler(deps, itinerary_service=service)
-    responses = iter(
-        [
-            "Brisbane River Afternoon\n1:00 Lunch\n2:30 Museum visit",
-            "Breakfast starts at 7:00 AM.",
-            "Brisbane River Afternoon\n1:00 Lunch\n2:00 Museum visit\n4:00 Riverside walk",
-        ]
-    )
-    calls: list[tuple[str, str | None]] = []
-
-    async def fake_call_local_brain(user_text: str, extra_system_instructions: str | None = None) -> str:
-        calls.append((user_text, extra_system_instructions))
-        return next(responses)
-
-    monkeypatch.setattr(handler, "_call_local_brain", fake_call_local_brain)
-
-    first_reply = await handler._build_hybrid_reply("Can you make an itinerary for this afternoon?")
-    assert "QR screen" in first_reply
-    assert service.latest()["version"] == 1
-    assert "Museum visit" in service.latest()["content"]
-    assert calls[-1][1] is not None
-
-    assert handler._is_itinerary_request("Make me a plan for today") is True
-    assert handler._is_itinerary_request("What should I do today?") is True
-    assert handler._is_itinerary_request("Can you give me a travel schedule?") is True
-
-    second_reply = await handler._build_hybrid_reply("What time is breakfast?")
-    assert second_reply == "Breakfast starts at 7:00 AM."
-    assert service.latest()["version"] == 1
-    assert calls[-1][1] is None
-
-    assert handler._is_itinerary_request("What is the hotel budget range?") is False
-
-    third_reply = await handler._build_hybrid_reply("Add a riverside walk instead")
-    assert "QR screen" in third_reply
-    assert service.latest()["version"] == 2
-    assert "Riverside walk" in service.latest()["content"]
-    assert calls[-1][1] is not None
 
 
 @pytest.mark.asyncio
