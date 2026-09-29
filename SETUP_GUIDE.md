@@ -150,6 +150,7 @@ cd /path/to/Reachy_Mini_LLM
 source .venv/bin/activate
 source scripts/robot_audio_env.sh
 reachy-mini-conversation-app --local-speech --debug --robot-host <robot-ip>
+# reachy-mini-conversation-app --local-speech --debug --robot-host 10.76.245.58
 ```
 
 No `--gradio`, no browser. `scripts/robot_audio_env.sh` points the process at the

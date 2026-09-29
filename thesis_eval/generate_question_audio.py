@@ -9,11 +9,14 @@ harness can feed these files straight into the STT step without an extra resampl
 
 Usage:
     python thesis_eval/generate_question_audio.py
+    python thesis_eval/generate_question_audio.py \
+        --questions thesis_eval/questions_brisbane_tourism.csv
 """
 
 import csv
 import sys
 import wave
+import argparse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -25,7 +28,7 @@ QUESTION_VOICE_MODEL = Path.home() / "models" / "piper" / "en_US-amy-medium.onnx
 TARGET_SAMPLE_RATE = 16000
 
 THESIS_EVAL_DIR = Path(__file__).resolve().parent
-QUESTIONS_CSV = THESIS_EVAL_DIR / "questions.csv"
+QUESTIONS_CSV = THESIS_EVAL_DIR / "questions_australia_tourism.csv"
 AUDIO_DIR = THESIS_EVAL_DIR / "audio"
 
 
@@ -47,6 +50,13 @@ def _write_wav(path: Path, pcm_int16: np.ndarray, sample_rate: int) -> None:
 def main() -> None:
     from reachy_mini_conversation_app.local_speech.tts import PiperSynthesizer
 
+    parser = argparse.ArgumentParser(description="Synthesize a question bank to WAV files.")
+    parser.add_argument(
+        "--questions", default=str(QUESTIONS_CSV), help=f"Questions CSV to synthesize. Default: {QUESTIONS_CSV.name}"
+    )
+    args = parser.parse_args()
+    questions_csv = Path(args.questions)
+
     if not QUESTION_VOICE_MODEL.exists():
         raise SystemExit(f"Question voice model not found: {QUESTION_VOICE_MODEL}")
 
@@ -54,7 +64,7 @@ def main() -> None:
     voice = PiperSynthesizer(str(QUESTION_VOICE_MODEL))
     print(f"Loaded question voice: {QUESTION_VOICE_MODEL.name} ({voice.sample_rate}Hz native)")
 
-    with open(QUESTIONS_CSV, newline="", encoding="utf-8") as f:
+    with open(questions_csv, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
     for row in rows:

@@ -171,6 +171,13 @@ class Config:
     REACHY_MINI_VAD_THRESHOLD = float(os.getenv("REACHY_MINI_VAD_THRESHOLD", "0.5"))
     REACHY_MINI_VAD_SILENCE_MS = _env_int("REACHY_MINI_VAD_SILENCE_MS", 1000)
     REACHY_MINI_VAD_MIN_SPEECH_MS = _env_int("REACHY_MINI_VAD_MIN_SPEECH_MS", 250)
+    # Optional JSONL log of every completed turn (transcript/reply/stage latencies), for
+    # the thesis eval: a live over-the-air run only exists as terminal scrollback otherwise.
+    REACHY_MINI_TURN_LOG = os.getenv("REACHY_MINI_TURN_LOG")
+    # Clear the conversation history every N completed turns. For the thesis eval, one
+    # "set" is the whole question bank, and letting history carry across sets means each
+    # repeat starts primed by the previous one. 0 disables it (normal conversational use).
+    REACHY_MINI_DIALOG_RESET_EVERY = _env_int("REACHY_MINI_DIALOG_RESET_EVERY", 0)
 
     logger.debug(f"Custom Profile: {REACHY_MINI_CUSTOM_PROFILE}")
 

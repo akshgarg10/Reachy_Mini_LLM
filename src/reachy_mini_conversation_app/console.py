@@ -348,7 +348,7 @@ class LocalStream:
 
         # Check if using local LLM (API key not required)
         using_local_llm = bool(config.LOCAL_LLM_BASE_URL and str(config.LOCAL_LLM_BASE_URL).strip())
-        
+
         if using_local_llm:
             logger.info(f"Using local LLM at {config.LOCAL_LLM_BASE_URL} - API key not required")
         else:

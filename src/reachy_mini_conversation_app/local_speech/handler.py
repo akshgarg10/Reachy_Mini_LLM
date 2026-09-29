@@ -18,6 +18,8 @@ import base64
 import asyncio
 import logging
 from typing import Any, Tuple, Optional
+from pathlib import Path
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 from fastrtc import AdditionalOutputs, AsyncStreamHandler, wait_for_item, audio_to_int16
@@ -83,7 +85,16 @@ _CHAT_TOOLS = _build_chat_tools()
 # Matches sentence-ending punctuation followed by whitespace already in the buffer -
 # i.e. only splits once a character *after* the punctuation has actually arrived, so
 # "Dr" mid-stream doesn't get flushed just because generation happened to pause there.
-_SENTENCE_END_RE = re.compile(r"[.!?]+\s+")
+# A sentence ends at .!? followed by whitespace - except after a common abbreviation, where
+# the period is not a sentence boundary. Without the exclusions, "take bus no. 66" is spoken
+# as the standalone utterance "take bus no." with falling sentence-final prosody, then "66 to
+# the city." as another. Each alternative is its own fixed-width lookbehind because Python
+# does not allow variable-width ones.
+_ABBREVIATIONS = ("no", "approx", "mr", "mrs", "ms", "dr", "st", "mt", "rd", "ave", "etc", "vs", "e.g", "i.e")
+_SENTENCE_END_RE = re.compile(
+    "".join(f"(?<![ (]{a})(?<!^{a})" for a in _ABBREVIATIONS) + r"[.!?]+\s+",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
 def _pop_complete_sentence(buffer: str) -> Tuple[Optional[str], str]:
@@ -152,6 +163,19 @@ class LocalSpeechHandler(AsyncStreamHandler):
         self._dialog: list[dict[str, str]] = []
         self._turn_task: Optional["asyncio.Task[None]"] = None
 
+        # Live over-the-air eval runs otherwise exist only as terminal scrollback. When
+        # REACHY_MINI_TURN_LOG is set, append one JSON object per completed turn so a run
+        # can be scored afterwards (see thesis_eval/score_live_run.py).
+        self._turn_log_path = Path(config.REACHY_MINI_TURN_LOG) if config.REACHY_MINI_TURN_LOG else None
+        self._turn_index = 0
+        # Turns counted within the current set, and which set we're on. Used to clear the
+        # dialog between eval sets so each repeat starts from a clean conversation.
+        self._reset_every = config.REACHY_MINI_DIALOG_RESET_EVERY
+        self._set_index = 1
+        self._turns_in_set = 0
+        if self._turn_log_path is not None:
+            self._turn_log_path.parent.mkdir(parents=True, exist_ok=True)
+
     def copy(self) -> "LocalSpeechHandler":
         """Create a fresh handler instance for a new connection."""
         return LocalSpeechHandler(
@@ -216,6 +240,11 @@ class LocalSpeechHandler(AsyncStreamHandler):
     async def _process_utterance(self, utterance: NDArray[np.int16]) -> None:
         """Run STT -> local LLM -> TTS for one user utterance, logging stage timings."""
         t_turn_start = time.monotonic()
+        # Stamped by _speak() when the first synthesized chunk is actually queued for the
+        # speaker. Distinct from the first-sentence time below, which is when the LLM
+        # finished writing a sentence - Piper still has to synthesize it. The gap between
+        # the two is the part of perceived latency that TTS owns.
+        self._t_first_audio_out: float | None = None
         try:
             transcript = await self._stt.transcribe(utterance)
         except Exception as e:
@@ -230,10 +259,13 @@ class LocalSpeechHandler(AsyncStreamHandler):
 
         await self.output_queue.put(AdditionalOutputs({"role": "user", "content": transcript}))
 
-        self._dialog.append({"role": "user", "content": transcript})
+        # Not appended to self._dialog yet: barge-in cancels this task mid-turn, and a user
+        # message recorded without its reply leaves two user messages back to back in the
+        # history. Both halves are appended together once the reply exists.
         messages = [
             {"role": "system", "content": LOCAL_SPEECH_MODE_PREAMBLE + get_session_instructions()},
             *self._dialog[-12:],
+            {"role": "user", "content": transcript},
         ]
 
         # Stream the reply and speak each sentence as soon as it's complete, instead of
@@ -244,6 +276,11 @@ class LocalSpeechHandler(AsyncStreamHandler):
         # streaming tool call.
         buffer = ""
         full_reply = ""
+        # Three separate moments, often seconds apart on this hardware:
+        #   first token    - the LLM has produced anything at all (prompt processing done)
+        #   first sentence - enough text exists to hand Piper something speakable
+        #   first audio    - Piper's output is queued (stamped in _speak)
+        t_first_token: float | None = None
         t_first_sentence: float | None = None
         tool_calls_acc: dict[int, dict[str, Any]] = {}
         try:
@@ -269,6 +306,8 @@ class LocalSpeechHandler(AsyncStreamHandler):
                 content = delta.get("content")
                 if not content:
                     continue
+                if t_first_token is None:
+                    t_first_token = time.monotonic()
                 buffer += content
                 full_reply += content
                 sentence, buffer = _pop_complete_sentence(buffer)
@@ -293,7 +332,7 @@ class LocalSpeechHandler(AsyncStreamHandler):
             await self._speak(buffer.strip())
 
         if tool_calls_acc:
-            await self._handle_tool_call(tool_calls_acc, messages, t_turn_start, t_stt_done)
+            await self._handle_tool_call(tool_calls_acc, messages, transcript, t_turn_start, t_stt_done)
             return
 
         t_reply_done = time.monotonic()
@@ -307,13 +346,25 @@ class LocalSpeechHandler(AsyncStreamHandler):
         )
 
         full_reply = full_reply.strip() or "I couldn't generate a response."
+        self._dialog.append({"role": "user", "content": transcript})
         self._dialog.append({"role": "assistant", "content": full_reply})
+        self._log_turn(
+            transcript=transcript,
+            reply=full_reply,
+            t_turn_start=t_turn_start,
+            t_stt_done=t_stt_done,
+            t_first_audio=t_first_sentence,
+            t_first_token=t_first_token,
+            t_reply_done=t_reply_done,
+        )
+        self._end_of_turn()
         await self.output_queue.put(AdditionalOutputs({"role": "assistant", "content": full_reply}))
 
     async def _handle_tool_call(
         self,
         tool_calls_acc: dict[int, dict[str, Any]],
         messages: list[dict[str, Any]],
+        transcript: str,
         t_turn_start: float,
         t_stt_done: float,
     ) -> None:
@@ -324,6 +375,7 @@ class LocalSpeechHandler(AsyncStreamHandler):
         """
         call = next(iter(tool_calls_acc.values()))
         name = call["name"] or "unknown"
+        # _speak() below is this turn's first audio if the reply had no spoken sentence yet.
         args_json = call["arguments"] or "{}"
         call_id = call["id"] or "call_0"
         t_tool_start = time.monotonic()
@@ -372,8 +424,86 @@ class LocalSpeechHandler(AsyncStreamHandler):
         )
 
         full_reply = full_reply.strip() or f"[performed action: {name}]"
+        self._dialog.append({"role": "user", "content": transcript})
         self._dialog.append({"role": "assistant", "content": full_reply})
+        self._log_turn(
+            transcript=transcript,
+            reply=full_reply,
+            t_turn_start=t_turn_start,
+            t_stt_done=t_stt_done,
+            t_first_audio=None,
+            t_reply_done=t_reply_done,
+            tool=name,
+        )
+        self._end_of_turn()
         await self.output_queue.put(AdditionalOutputs({"role": "assistant", "content": full_reply}))
+
+    def _log_turn(
+        self,
+        *,
+        transcript: str,
+        reply: str,
+        t_turn_start: float,
+        t_stt_done: float,
+        t_first_audio: float | None,
+        t_reply_done: float,
+        t_first_token: float | None = None,
+        tool: str | None = None,
+    ) -> None:
+        """Append one completed turn to the JSONL turn log, if one is configured.
+
+        Written synchronously (one short line, already at the end of a turn) so a run
+        survives the app being killed mid-session - which is how a long live eval
+        usually ends. Never raises: losing a log line must not kill a conversation.
+        """
+        if self._turn_log_path is None:
+            return
+        self._turn_index += 1
+        # monotonic timings are authoritative for durations; derive a wall-clock start
+        # so turns can be cross-checked against the laptop's playback log.
+        started_at = datetime.now(timezone.utc) - timedelta(seconds=time.monotonic() - t_turn_start)
+        record = {
+            "turn": self._turn_index,
+            "set": self._set_index,
+            "started_at": started_at.isoformat(),
+            "transcript": transcript,
+            "reply": reply,
+            "tool_call": tool,
+            "stt_transcribe_s": round(t_stt_done - t_turn_start, 3),
+            "time_to_first_token_s": round(t_first_token - t_turn_start, 3) if t_first_token else None,
+            "time_to_first_sentence_s": round(t_first_audio - t_turn_start, 3) if t_first_audio else None,
+            "time_to_first_audio_s": (
+                round(self._t_first_audio_out - t_turn_start, 3)
+                if getattr(self, "_t_first_audio_out", None)
+                else None
+            ),
+            "turn_total_s": round(t_reply_done - t_turn_start, 3),
+        }
+        try:
+            with open(self._turn_log_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        except Exception as e:  # noqa: BLE001 - logging must never break the conversation
+            logger.warning("Could not append to turn log %s: %s", self._turn_log_path, e)
+
+    def _end_of_turn(self) -> None:
+        """Advance the per-set turn counter, clearing history at a set boundary.
+
+        The conversation is otherwise one continuous dialog for the whole session, so
+        without this the second pass over a question bank answers with the first pass
+        still in context.
+        """
+        if self._reset_every <= 0:
+            return
+        self._turns_in_set += 1
+        if self._turns_in_set >= self._reset_every:
+            self._dialog.clear()
+            self._set_index += 1
+            self._turns_in_set = 0
+            logger.info(
+                "Local speech: dialog cleared after %d turns - starting set %d",
+                self._reset_every,
+                self._set_index,
+            )
 
     async def _speak(self, text: str) -> None:
         """Synthesize text via Piper (off the event loop) and stream chunks out."""
@@ -381,6 +511,8 @@ class LocalSpeechHandler(AsyncStreamHandler):
         chunks = await loop.run_in_executor(None, lambda: list(self._tts.synthesize_stream(text)))
 
         for chunk in chunks:
+            if getattr(self, "_t_first_audio_out", None) is None:
+                self._t_first_audio_out = time.monotonic()
             if self._tts.sample_rate != LOCAL_SPEECH_OUTPUT_SAMPLE_RATE:
                 chunk = _resample_int16(chunk, self._tts.sample_rate, LOCAL_SPEECH_OUTPUT_SAMPLE_RATE)
             if self.head_wobbler is not None:
