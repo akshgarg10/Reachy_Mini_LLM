@@ -34,7 +34,7 @@ from reachy_mini_conversation_app.local_llm_client import stream_chat_completion
 from llm_judge import LLMJudge
 
 THESIS_EVAL_DIR = Path(__file__).resolve().parent
-QUESTIONS_CSV = THESIS_EVAL_DIR / "questions_australia_tourism.csv"
+QUESTIONS_CSV = THESIS_EVAL_DIR / "questions_brisbane_verifiable.csv"
 RESULTS_DIR = THESIS_EVAL_DIR / "results"
 
 RESULT_FIELDS = [
@@ -42,9 +42,7 @@ RESULT_FIELDS = [
     "condition",
     "repeat",
     "question_id",
-    "category",
     "question_text",
-    "reference_answer",
     "llm_reply",
     "judge_verdict",
     "judge_score",
@@ -71,16 +69,12 @@ async def run_one_question(row: dict, base_url: str, model: str, dialog: list[di
 
     verdict = await judge.judge(
         question=row["question"],
-        reference_answer=row["reference_answer"],
         candidate_answer=llm_reply,
-        category=row["category"],
     )
 
     return {
         "question_id": row["id"],
-        "category": row["category"],
         "question_text": row["question"],
-        "reference_answer": row["reference_answer"],
         "llm_reply": llm_reply,
         "judge_verdict": verdict["verdict"],
         "judge_score": verdict["score"],

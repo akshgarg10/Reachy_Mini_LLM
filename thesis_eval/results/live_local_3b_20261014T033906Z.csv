@@ -1,0 +1,506 @@
+summary,timestamp,condition,repeat,turn,question_id,difficulty,question_asked,stt_transcript,transcript_word_error_rate,robot_reply,judge_verdict,judge_score_1to10,judge_justification,judge_correct_answer,stt_transcribe_s,time_to_first_token_s,time_to_first_sentence_s,time_to_first_audio_s
+UNMATCHED - | wer - | ungraded | 7.607s to speech,2026-10-14T00:22:16.223134+00:00,local_3b,,1,UNMATCHED,,,Hello there. Can you hear me alright?,,"I can hear you just fine, thank you for asking. How can I assist you today?",,,,,1.171,6.953,7.607,7.963
+e1 r1 | wer 0.05 | ungraded | 2.441s to speech,2026-10-14T00:23:09.650830+00:00,local_3b,1,2,e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?,"We're thinking of taking the kids out to Lone Pine tomorrow to see the Kolas.
+ How far is that from South Bank?",0.0455,"I'd be happy to help you plan your trip. However, I have to admit that I'm not familiar with the exact location of the Kolas in Lone Pine. Could you please provide more context or information about where the Kolas are located? That way, I can try to give you a better estimate of the distance from South Bank.",,,,,1.305,1.762,2.441,2.68
+e2 r1 | wer 0.05 | ungraded | 2.427s to speech,2026-10-14T00:24:41.236038+00:00,local_3b,1,3,e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?,"We've got a spare day coming up and someone mentioned the Gold Coast.
+ How far is Surfer's Paradise from the Brisbane CBD?",0.0455,"The Gold Coast is a great destination. Surfer's Paradise is approximately 66 kilometers south of the Brisbane CBD. The drive typically takes around 1 hour, depending on traffic conditions.",,,,,1.408,1.9,2.427,2.697
+e3 r1 | wer 0.10 | ungraded | 2.478s to speech,2026-10-14T00:26:10.047263+00:00,local_3b,1,4,e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,"We're at Southbank Parklands and we'd like to see the Queensland Museum.
+ How long is the walk from here?",0.1,"I'd be happy to help you plan your trip. However, I don't have specific information on the walking distance from South Bank Parklands to the Queensland Museum. But I can suggest that you check a map or a walking route planner for the most up-to-date and accurate information. Alternatively, you can also consider taking public transportation or a taxi/ride-sharing service to get to the museum.",,,,,1.316,1.793,2.478,2.757
+m1 r1 | wer 0.04 | ungraded | 2.914s to speech,2026-10-14T00:27:42.448169+00:00,local_3b,1,5,m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?","We'd like to get out to Lone Pine from South Bank this morning. What's the
+ quickest way to get there and how long does it take?",0.0385,"I don't have information on a location called Lone Pine in relation to South Bank. However, I do know that Lone Pine Koala Sanctuary is a popular tourist attraction in Brisbane, and it's located about 17 kilometers northwest of the city center. If you're looking to get there from South Bank, I would recommend taking a taxi or ride-sharing service, as it would be the quickest way to get there. The journey should take around 20-30 minutes, depending on traffic conditions.",,,,,1.415,1.887,2.914,3.384
+m2 r1 | wer 0.04 | ungraded | 2.91s to speech,2026-10-14T00:29:13.024180+00:00,local_3b,1,6,m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?,"We're thinking of heading down to the Gold Coast for the day and catching the
+ train from South Bank Station. How long does that trip take?",0.0385,"I don't think there's a train station called ""South Bank Station"" in Brisbane. However, there is a South Bank Station on the Citygate Busway, and it's a major transportation hub. To get to the Gold Coast by train, you would need to take the train from Central Station in Brisbane. The trip from Central Station to Varsity Lakes on the Gold Coast takes around 45-60 minutes, depending on the train schedule and any potential delays.",,,,,1.371,1.784,2.91,3.315
+m3 r1 | wer 0.11 | ungraded | 2.361s to speech,2026-10-14T00:30:44.171347+00:00,local_3b,1,7,m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?","The kids have been asking about water slides all week, which is the nearest water park to Brisbane and how long is the drive from South Bank?",0.1111,"A fun day out for the kids! The nearest water park to Brisbane is Wet'n'Wild World, which is located on the Gold Coast. The drive from South Bank to Wet'n'Wild World typically takes around 1 hour, depending on traffic conditions. However, I should note that I'm a hotel concierge, and my expertise is in helping with trip planning and local information. If you'd like, I can try to suggest some other water parks or attractions in the Brisbane area that might be suitable for your family.",,,,,1.382,1.85,2.361,2.585
+h1 r1 | wer 0.04 | ungraded | 2.842s to speech,2026-10-14T00:32:16.216061+00:00,local_3b,1,8,h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?","We'd like to do Lone Pine and then Mount Kuthaw in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?",0.0385,"I think there may be a bit of a problem with your plan. After double-checking, I realized that Mount Kuthaw doesn't seem to be a real location in Brisbane. However, I did find that Lone Pine Koala Sanctuary is a popular tourist attraction in Brisbane, and it's located about 17 kilometers northwest of the city center.
+
+If you're planning to visit Lone Pine, that's a relatively straightforward drive from South Bank. However, I couldn't find any information on Mount Kuthaw, so I'm not sure where that would be located. If you could provide more information or clarify the location of Mount Kuthaw, I'd be happy to try and help you plan your afternoon.",,,,,1.472,1.971,2.842,3.176
+h2 r1 | wer 0.07 | ungraded | 3.691s to speech,2026-10-14T00:33:46.812362+00:00,local_3b,1,9,h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?","We keep hearing about Australia Zoo at Birwa. If we leave South Bank at 9 in the morning, how long is the drive and what time would we get there?",0.0667,"I think there's a small mistake in the location. The correct spelling is ""Beerwah"", not ""Birwa"". Australia Zoo is located in Beerwah, which is about 120 kilometers north of Brisbane.
+
+Assuming you leave South Bank at 9 am, the drive to Australia Zoo would take around 2-3 hours, depending on traffic conditions. So, you would likely arrive at the zoo around 11 am to 12 pm.",,,,,1.437,3.055,3.691,4.033
+h3 r1 | wer 0.10 | ungraded | 3.845s to speech,2026-10-14T00:35:17.640890+00:00,local_3b,1,10,h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?","We want to drive up to Mount Kuba Lookout, spend an hour there, and be back at South Bank for a 730 dinner booking. What time should we leave?",0.1034,"I think there may be a problem with your plan. After checking, I couldn't find any information on Mount Kuba Lookout. It's possible that it's a private property or a location that's not well-known.
+
+However, I can suggest an alternative. If you're looking for a lookout with a great view of Brisbane, you might consider the Mount Coot-tha Lookout. It's a popular spot with a great view of the city and is located about 10 kilometers east of South Bank.
+
+If you'd like to visit Mount Coot-tha Lookout, I can help you plan your day. The drive from South Bank to Mount Coot-tha is about 20-30 minutes. You could spend an hour there and then head back to South Bank for your 7:30 pm dinner booking.",,,,,1.505,3.223,3.845,4.14
+h4 r1 | wer 0.08 | ungraded | 3.934s to speech,2026-10-14T00:36:47.539334+00:00,local_3b,1,11,h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?,We've got a domestic flight out of Brisbane Airport at 11 tomorrow morning and we're staying at South Bank. What time should we be leaving?,0.08,"I think there's a small issue with your plan. You mentioned that you're staying at South Bank, but you also mentioned that you have a domestic flight out of Brisbane Airport. These two locations are actually quite far apart, and it's unlikely that you'd be staying at South Bank and flying out of Brisbane Airport at the same time.
+
+If you're planning to fly out of Brisbane Airport, I'd recommend checking with the airport or your airline to confirm the recommended arrival time before your flight. Typically, it's recommended to arrive at the airport at least 2 hours before your scheduled departure time to account for check-in, baggage drop-off, and security screening.",,,,,1.417,3.295,3.934,4.192
+e1 r2 | wer 0.05 | ungraded | 3.798s to speech,2026-10-14T00:39:47.258365+00:00,local_3b,2,12,e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?,"We're thinking of taking the kids out to Lone Pine tomorrow to see the Koalas.
+ How far is that from South Bank?",0.0455,"I'd love to help you plan your trip, but I have to admit that I'm not familiar with the exact location of a koala sanctuary in Lone Pine. Could you please tell me more about it? Is it a specific attraction or a park? I'd be happy to try and help you find more information about it.
+
+Also, I'd like to clarify that South Bank is a neighborhood in Brisbane, Australia, and Lone Pine is a suburb in Sydney, Australia. They are quite far apart, so it might not be possible to visit Lone Pine from South Bank tomorrow.
+
+If you're looking for koala sightings, you might consider visiting the Lone Pine Koala Sanctuary in Brisbane, which is about a 3-hour drive from South Bank. Would you like me to provide more information about that?",,,,,1.417,1.865,3.798,4.554
+e2 r2 | wer 0.18 | ungraded | 3.542s to speech,2026-10-14T00:41:19.116021+00:00,local_3b,2,13,e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?,"We've got a spare day coming up and someone mentioned the Gold Coast. How far
+ it surfers paradise from the Brisbane CBD.",0.1818,"The Gold Coast is a great destination, but I have to advise that Surfers Paradise is actually located on the Gold Coast, not near the Brisbane CBD.
+
+Surfers Paradise is about a 1-hour drive from the Brisbane CBD, depending on traffic. It's a popular tourist spot known for its beaches, theme parks, and vibrant nightlife.
+
+If you're looking for things to do in the Brisbane CBD, I'd be happy to suggest some alternatives. Alternatively, if you're interested in visiting the Gold Coast, I can provide more information on how to get there and what to do while you're there. Just let me know!",,,,,1.291,1.72,3.542,4.386
+e3 r2 | wer 0.10 | ungraded | 3.169s to speech,2026-10-14T00:42:47.836833+00:00,local_3b,2,14,e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,We're at Southbank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,0.1,"The Queensland Museum is actually located in Brisbane's Cultural Precinct, which is a bit further away from South Bank Parklands.
+
+The walk from South Bank Parklands to the Queensland Museum would take around 20-25 minutes. However, I can suggest an alternative - you can take a short river cruise or a bus from South Bank to the Cultural Precinct, which would take around 10-15 minutes.
+
+If you'd like, I can also provide information on how to get to the Queensland Museum by public transportation or on foot. Just let me know!",,,,,1.284,1.685,3.169,3.86
+m1 r2 | wer 0.04 | ungraded | 3.691s to speech,2026-10-14T00:44:20.378015+00:00,local_3b,2,15,m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?","We'd like to get out to Lone Pine from South Bank this morning. What's the
+ quickest way to get there and how long does it take?",0.0385,"I need to correct you - Lone Pine is actually a suburb in Sydney, Australia, and it's not possible to get there from South Bank in Brisbane.
+
+If you're looking for a quick getaway, I'd be happy to suggest some alternative destinations in Brisbane or the surrounding areas. Alternatively, if you're interested in visiting Sydney, I can provide information on how to get there by plane or train.
+
+However, if you're interested in visiting koalas, you might consider visiting the Lone Pine Koala Sanctuary in Brisbane, which is about a 1-hour drive from South Bank. I can provide more information on how to get there by car or public transportation if you'd like.",,,,,1.414,1.878,3.691,4.452
+m2 r2 | wer 0.12 | ungraded | 3.114s to speech,2026-10-14T00:45:50.812910+00:00,local_3b,2,16,m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?,We're thinking of heading down to the Gold Coast for the day and catching the train from Southbank Station. How long does that trip take?,0.1154,"I think there may be a misunderstanding - there is no train station called ""Southbank Station"" in Brisbane. The South Bank Parklands are a popular tourist area in Brisbane, but it does not have a train station.
+
+However, if you're planning to visit the Gold Coast, you can take a train from Brisbane's Central Station, which is about a 10-15 minute walk from South Bank. The train ride from Central Station to the Gold Coast station takes around 45-60 minutes, depending on the type of train and the number of stops.
+
+Alternatively, you can also take a bus or drive to the Gold Coast from South Bank. If you'd like, I can provide more information on how to get to the Gold Coast by public transportation or car.",,,,,1.372,1.794,3.114,3.664
+m3 r2 | wer 0.15 | ungraded | 2.761s to speech,2026-10-14T00:47:21.850376+00:00,local_3b,2,17,m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?","The kids have been asking about water slides all week, which is the nearest
+ water park to Brisbane and how long is the drive from South Bank.",0.1481,"A fun day out at the water park sounds like a great idea! The nearest water park to Brisbane is Wet'n'Wild World, which is located on the Gold Coast. It's about a 1-hour drive from South Bank, depending on traffic.
+
+Wet'n'Wild World has plenty of water slides and other attractions that are sure to thrill the kids. If you'd like, I can provide more information on the park's hours, prices, and what else they have to offer. Just let me know!",,,,,1.447,1.889,2.761,3.14
+h1 r2 | wer 0.04 | ungraded | 2.938s to speech,2026-10-14T00:48:53.845253+00:00,local_3b,2,18,h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?","We'd like to do Lone Pine and then Mount Kuthaw in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?",0.0385,"I need to correct you - there is no Mount Kuthaw in the area. However, I believe you may be thinking of Mount Coot-tha, which is a popular spot in Brisbane.
+
+Lone Pine Koala Sanctuary is actually located in Sydney, Australia, which is a significant distance from Brisbane. It would take around 3-4 hours to drive from Brisbane to Sydney, depending on traffic and the route you take.
+
+Mount Coot-tha is a nearby attraction in Brisbane, and it's definitely doable to visit both Lone Pine and Mount Coot-tha in the same afternoon, but it would require a significant amount of driving time.
+
+If you're looking for an alternative, I can suggest some other attractions in Brisbane that are closer to South Bank. Alternatively, if you're still interested in visiting Lone Pine, I can provide more information on how to get there by plane or train.",,,,,1.427,1.902,2.938,3.328
+h2 r2 | wer 0.07 | ungraded | 4.617s to speech,2026-10-14T00:50:24.285220+00:00,local_3b,2,19,h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?","We keep hearing about Australia Zoo at Birwa. If we leave South Bank at 9 in the morning, how long is the drive and what time would we get there?",0.0667,"I think there may be a mistake - the correct spelling is Beerwah, not Birwa. Australia Zoo is indeed located in Beerwah, Queensland, which is about 120 kilometers north of Brisbane.
+
+Assuming you leave South Bank at 9:00 AM, the drive to Australia Zoo would take around 2-3 hours, depending on traffic. The zoo is open from 9:30 AM to 5:00 PM, so you would arrive around 11:30 AM to 12:30 PM.
+
+Please note that this is an estimate and the actual drive time may vary depending on the road conditions and traffic. I recommend checking the zoo's website or a mapping service like Google Maps for the most up-to-date information on the drive time and arrival time.",,,,,1.452,3.465,4.617,5.067
+h3 r2 | wer 0.10 | ungraded | 5.316s to speech,2026-10-14T00:51:54.927529+00:00,local_3b,2,20,h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?","We want to drive up to Mount Kuthal Lookout, spend an hour there, and be back at South Bank for a 730 dinner booking. What time should we leave?",0.1034,"I think there may be a mistake - the correct name is Mount Cooth-tha Lookout, not Mount Kuthal Lookout.
+
+Assuming you want to spend an hour at the lookout and arrive back at South Bank for a 7:30 PM dinner booking, I would recommend leaving South Bank around 5:30 PM. This would give you enough time to drive to the lookout, spend an hour there, and then return to South Bank before your dinner reservation.
+
+Please note that this is an estimate and you should check the traffic conditions before you leave to ensure you arrive at the lookout and back at South Bank on time.",,,,,1.567,3.688,5.316,5.9
+h4 r2 | wer 0.16 | ungraded | 6.035s to speech,2026-10-14T00:53:24.916390+00:00,local_3b,2,21,h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?,"We've got a domestic flight out of Brisbane Airport at 11 tomorrow morning and we're
+ staying at Southbank.
+ What time should we be leaving?",0.16,"Since you're staying at South Bank and have a domestic flight out of Brisbane Airport, I would recommend allowing plenty of time to check-in for your flight, drop off your luggage, and get to the airport.
+
+Assuming you need to check-in online and print or download your boarding pass, I would suggest leaving South Bank around 8:00 AM to 9:00 AM tomorrow morning. This will give you enough time to get to the airport, go through security and customs, and reach your gate before boarding starts.
+
+Additionally, you may also want to consider checking the airport's recommended arrival time, which is usually 2 hours before your flight. So, in this case, you may want to aim to be at the airport by 9:00 AM at the latest.",,,,,1.521,3.619,6.035,6.999
+e1 r3 | wer 0.05 | ungraded | 2.634s to speech,2026-10-14T00:56:24.594744+00:00,local_3b,3,22,e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?,"We're thinking of taking the kids out to Lone Pine tomorrow to see the Koalas.
+ How far is that from South Bank?",0.0455,"I'm not familiar with a koala exhibit in Lone Pine. However, I do know that Lone Pine is a suburb in Sydney, Australia, and it's home to the Lone Pine Koala Sanctuary. 
+
+If you're planning to visit the sanctuary, I'd be happy to help you with directions or other information. However, I'm not sure if it's the best fit for a day trip from South Bank, which is likely in Brisbane, Australia. Could you please clarify your location or provide more context about your plans?",,,,,1.402,1.839,2.634,2.983
+e2 r3 | wer 0.09 | ungraded | 3.367s to speech,2026-10-14T00:57:56.312169+00:00,local_3b,3,23,e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?,"We've got a spare day coming up and someone mentioned the Gold Coast.
+ How far is Sir First Paradise from the Brisbane CBD?",0.0909,"I'm not familiar with a location called ""Sir First Paradise."" It's possible that it's a private residence or a fictional location. If you could provide more context or information about where Sir First Paradise is, I'd be happy to try and help you with directions.
+
+However, if you're looking for information on the Gold Coast, I can try to assist you with that. The Gold Coast is a popular tourist destination located about an hour's drive north of Brisbane. If you're planning a day trip or a longer stay, I'd be happy to provide more information on the area.",,,,,1.359,1.796,3.367,4.011
+e3 r3 | wer 0.00 | ungraded | 3.15s to speech,2026-10-14T00:59:25.206838+00:00,local_3b,3,24,e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,"We're at South Bank Parklands and we'd like to see the Queensland Museum.
+ How long is the walk from here?",0.0,"The Queensland Museum is actually located in the Brisbane Riverwalk, which is quite far from South Bank Parklands. It would take around 20-30 minutes to walk along the riverwalk to get there, but I would recommend taking public transportation or a taxi as it's not a very pedestrian-friendly area.
+
+If you're looking for an alternative, you could consider visiting the Museum of Brisbane, which is located within South Bank Parklands itself. It's a great place to learn about the history and culture of Brisbane, and it's much closer to your current location.",,,,,1.362,1.858,3.15,3.84
+m1 r3 | wer 0.04 | ungraded | 2.525s to speech,2026-10-14T01:00:58.051616+00:00,local_3b,3,25,m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?","We'd like to get out to Lone Pine from South Bank this morning. What's the
+ quickest way to get there and how long does it take?",0.0385,"I think there may be a bit of a problem here. Lone Pine is actually a suburb in Sydney, Australia, which is about 740 kilometers (460 miles) west of Brisbane. It would take around 8-9 hours to drive there, depending on traffic and road conditions.
+
+There are no public transportation options that would allow you to travel from South Bank to Lone Pine in a reasonable amount of time. I would recommend choosing a different destination that is closer to Brisbane, such as the Lone Pine Koala Sanctuary, which is actually located in Brisbane and can be reached by car or public transportation.",,,,,1.257,1.764,2.525,2.822
+m2 r3 | wer 0.04 | ungraded | 2.34s to speech,2026-10-14T01:02:28.443613+00:00,local_3b,3,26,m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank Station. How long does that trip take?,0.0385,"I think there's a misunderstanding. There is no train station called ""South Bank Station"" in Brisbane. The South Bank area in Brisbane has a few transportation options, including buses and ferries, but not a train station.
+
+However, if you're planning to head to the Gold Coast, you can take the train from Central Station in Brisbane. The journey to the Gold Coast takes around 1 hour and 15 minutes, depending on the type of train and the number of stops along the way.
+
+Keep in mind that you'll need to get to Central Station from South Bank, and then take the train to the Gold Coast. I recommend checking the TransLink website for the most up-to-date information on train schedules and fares.",,,,,1.423,1.871,2.34,2.556
+m3 r3 | wer 0.07 | ungraded | 3.943s to speech,2026-10-14T01:03:59.650827+00:00,local_3b,3,27,m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?","The kids have been asking about water slides all week, which is the nearest water park to Brisbane, and how long is the drive from South Bank?",0.0741,"There are several water parks near Brisbane, but the most popular one is Wet'n'Wild World, which is located in Coomera, about 60 kilometers north of Brisbane. The drive from South Bank to Wet'n'Wild World typically takes around 45-60 minutes, depending on traffic.
+
+However, if you're looking for a water park that's closer to South Bank, you might consider Wet'n'Wild Brisbane, which is located at Pacific Fair on the Gold Coast. The drive from South Bank to Pacific Fair is around 1 hour and 15 minutes, depending on traffic.
+
+Both of these water parks are great options for a fun day out with the kids!",,,,,1.371,1.814,3.943,4.7
+h1 r3 | wer 0.19 | ungraded | 2.728s to speech,2026-10-14T01:05:31.648057+00:00,local_3b,3,28,h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?","We'd like to do lone pine and then Mount Kuthaw in the same afternoon starting
+ and fishing at South Bank. How much driving is that altogether?",0.1923,"I think there may be a few issues with your plan.
+
+Firstly, Lone Pine is a suburb in Sydney, Australia, which is about 740 kilometers (460 miles) west of Brisbane. As I mentioned earlier, it would take around 8-9 hours to drive there, depending on traffic and road conditions.
+
+Secondly, Mount Kuthaw is not a real mountain in Australia. I'm not aware of any notable mountains by that name.
+
+Lastly, South Bank in Brisbane does not have any fishing facilities. While there are some parks and gardens along the Brisbane River, fishing is not a common activity in this area.
+
+If you're looking for a fun day out with the kids, I'd be happy to suggest some alternative options that are closer to Brisbane. Perhaps we could explore some of the local water parks or attractions?",,,,,1.531,1.987,2.728,3.097
+h2 r3 | wer 0.07 | ungraded | 4.347s to speech,2026-10-14T01:07:02.255901+00:00,local_3b,3,29,h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?","We keep hearing about Australia Zoo at Birwa.
+ If we leave South Bank at 9 in the morning, how long is the drive and what time would
+ we get there?",0.0667,"I think there's a small mistake in the name of the zoo. It's actually located at Beerwah, not Birwa.
+
+Australia Zoo is a popular tourist attraction, but it's located quite far from South Bank in Brisbane. The drive from South Bank to Australia Zoo at Beerwah typically takes around 2 hours and 30 minutes to 3 hours, depending on traffic and road conditions.
+
+If you leave South Bank at 9:00 AM, I would estimate that you would arrive at Australia Zoo around 12:30 PM to 1:30 PM. However, please note that this is just an estimate and actual travel time may vary.",,,,,1.532,3.555,4.347,4.681
+h3 r3 | wer 0.17 | ungraded | 4.267s to speech,2026-10-14T01:08:33.075433+00:00,local_3b,3,30,h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?","We want to drive up to Mount Kuthalokop, send an hour there and be back at South
+ Bank for a 730 dinner booking. What time should we leave?",0.1724,"I think there may be a few issues with your plan.
+
+Firstly, I couldn't find any information on a mountain called Mount Kuthalokop in Australia. It's possible that it's a fictional or non-existent location.
+
+Secondly, Australia Zoo is located at Beerwah, which is about 120 kilometers north of Brisbane. If you want to visit the zoo, I can help you with that.
+
+Lastly, if you're planning to drive to Mount Kuthalokop (which doesn't exist), it's unlikely that you'll be able to return to South Bank in time for a 7:30 PM dinner booking. The drive alone would take several hours, and you wouldn't be able to account for any potential delays or stops along the way.
+
+If you'd like, I can help you plan a more realistic itinerary for the day, taking into account the time it takes to visit Australia Zoo or other attractions in the Brisbane area.",,,,,1.468,3.562,4.267,4.575
+h4 r3 | wer 0.08 | ungraded | 4.328s to speech,2026-10-14T01:10:03.173996+00:00,local_3b,3,31,h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?,We've got a domestic flight out of Brisbane Airport at 11 tomorrow morning and we're staying at South Bank. What time should we be leaving?,0.08,"I think there may be a problem with your plan. You mentioned earlier that you have a domestic flight out of Brisbane Airport, but then you said you're staying at South Bank, which is actually located in Brisbane, not near the airport.
+
+To clarify, if you're staying at South Bank and have a domestic flight out of Brisbane Airport, I would recommend checking with the airport or your airline for the recommended arrival time before your flight. This will typically be around 2-3 hours before the scheduled departure time.
+
+Assuming you need to allow time to get to the airport, park, and go through security, I would suggest aiming to leave South Bank by 7:00-8:00 AM tomorrow morning to ensure you arrive at the airport with plenty of time to spare.",,,,,1.441,3.687,4.328,4.584
+e1 r4 | wer 0.05 | ungraded | 2.537s to speech,2026-10-14T01:13:02.890144+00:00,local_3b,4,32,e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?,"We're thinking of taking the kids out to Lone Pine tomorrow to see the Kolas.
+ How far is that from South Bank?",0.0455,"I'd be happy to help you plan your trip. However, I have to admit that I'm not familiar with the exact location of the Kolas in Lone Pine. Could you please provide more information or context about the Kolas? I'd love to help you find the best route from South Bank to Lone Pine.",,,,,1.393,1.82,2.537,2.844
+e2 r4 | wer 0.09 | ungraded | 2.268s to speech,2026-10-14T01:14:34.705031+00:00,local_3b,4,33,e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?,"We've got a spare day coming up and someone mentioned the Gold Coast.
+ How far is Sir First Paradise from the Brisbane CBD?",0.0909,"I think there may be a misunderstanding. I'm not aware of any location called ""Sir First Paradise"" on the Gold Coast or anywhere else. It's possible that it's a fictional or non-existent place. If you're looking for information on the Gold Coast, I'd be happy to help with that!",,,,,1.326,1.762,2.268,2.519
+e3 r4 | wer 0.00 | ungraded | 2.924s to speech,2026-10-14T01:16:03.594528+00:00,local_3b,4,34,e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,"We're at South Bank Parklands and we'd like to see the Queensland Museum.
+ How long is the walk from here?",0.0,"The Queensland Museum is actually located in Brisbane's CBD, not at South Bank Parklands. It's a bit of a walk from there. I'd recommend taking public transportation or a ride-sharing service to get there. Would you like some help with directions or transportation options?",,,,,1.349,1.861,2.924,3.503
+m1 r4 | wer 0.04 | ungraded | 2.805s to speech,2026-10-14T01:17:36.151683+00:00,local_3b,4,35,m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?","We'd like to get out to Lone Pine from South Bank this morning. What's the
+ quickest way to get there and how long does it take?",0.0385,"I'd be happy to help you plan your trip to Lone Pine from South Bank. Lone Pine is actually home to the Australian War Memorial, and it's not exactly a short drive from South Bank. The quickest way to get there would be to take a taxi or ride-sharing service, which would take around 20-30 minutes depending on traffic. Alternatively, you could take public transportation, such as the bus, which would take a bit longer. Would you like me to look up the exact bus route and estimated time for you?",,,,,1.354,1.801,2.805,3.2
+m2 r4 | wer 0.04 | ungraded | 2.404s to speech,2026-10-14T01:19:06.883924+00:00,local_3b,4,36,m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?,"We're thinking of heading down to the Gold Coast for the day and catching the
+ train from South Bank Station. How long does that trip take?",0.0385,"I think there may be a misunderstanding. There is no train station at South Bank in Brisbane. The South Bank area is served by buses and ferries, but not trains. If you're looking to catch a train to the Gold Coast, you would need to head to a different location, such as Central Station in Brisbane. From there, you can catch a train to the Gold Coast. Would you like me to help with directions or transportation options?",,,,,1.408,1.894,2.404,2.673
+m3 r4 | wer 0.15 | ungraded | 2.734s to speech,2026-10-14T01:20:38.434884+00:00,local_3b,4,37,m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?","The kids have been asking about water slides all week, which is the nearest water park to Brisbane and how long is the drive from South Bank.",0.1481,"I'd be happy to help you find a water park for the kids. The nearest water park to Brisbane is probably Dreamworld's WhiteWater World, but that's actually located on the Gold Coast, not in Brisbane. However, I can suggest some other options. One popular water park in Queensland is Wet'n'Wild World, which is located in Milton, just outside of Brisbane. The drive from South Bank to Wet'n'Wild World would take around 20-30 minutes depending on traffic. Would you like more information on this or other options?",,,,,1.33,1.775,2.734,3.143
+h1 r4 | wer 0.04 | ungraded | 2.465s to speech,2026-10-14T01:22:10.110877+00:00,local_3b,4,38,h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?","We'd like to do Lone Pine and then Mount Kuthaw in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?",0.0385,"I think there may be a misunderstanding. There is no Mount Kuthaw in the area you're planning to visit. However, I believe you may be thinking of Mount Coot-tha, which is a popular spot in Brisbane. Lone Pine is actually located in the suburb of East Brisbane, and it's home to the Australian War Memorial. Mount Coot-tha is a separate location, and it's about a 30-40 minute drive from Lone Pine. Considering you're starting and finishing at South Bank, I'd estimate the total driving time for the day to be around 1-2 hours, depending on traffic and the time spent at each location. Would you like me to help with directions or transportation options?",,,,,1.442,1.925,2.465,2.719
+h2 r4 | wer 0.07 | ungraded | 3.759s to speech,2026-10-14T01:23:40.671578+00:00,local_3b,4,39,h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?","We keep hearing about Australia Zoo at Birwa. If we leave South Bank at 9 in the morning,
+ how long is the drive and what time would we get there?",0.0667,"I think there may be a mistake in the location. The correct spelling is ""Beerwah"", not ""Birwa"". Australia Zoo is located in Beerwah, which is about 120 kilometers north of Brisbane. If you leave South Bank at 9 am, the drive would take around 1.5 to 2 hours depending on traffic, assuming you take the most direct route via the M1 motorway. So, you would arrive at Australia Zoo around 11:30 am to 12:30 pm. Would you like more information or help with directions?",,,,,1.489,3.106,3.759,4.063
+h3 r4 | wer 0.14 | ungraded | 3.989s to speech,2026-10-14T01:25:11.440946+00:00,local_3b,4,40,h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?","We want to drive up to Mount Kukau Lookout, spend an hour there, and be back at South Bank for 7.30 dinner booking. What time should we leave?",0.1379,"I think there may be a mistake in the location. The correct spelling is ""Mount Coot-tha Lookout"", not ""Mount Kukau"". Mount Coot-tha Lookout is a popular spot in Brisbane, and it's about a 30-40 minute drive from South Bank. If you spend an hour there, you would arrive back at South Bank around 6:00 pm. To be back in time for a 7:30 pm dinner booking, I would recommend leaving South Bank around 5:30 pm. Would you like more information or help with directions?",,,,,1.541,3.37,3.989,4.282
+h4 r4 | wer 0.04 | ungraded | 4.746s to speech,2026-10-14T01:26:41.516761+00:00,local_3b,4,41,h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?,We've got a domestic flight out of Brisbane airport at 11 tomorrow morning and we're staying at South Bank. What time should we be leaving?,0.04,"Since you're staying at South Bank, I would recommend allowing plenty of time to get to Brisbane Airport for your domestic flight. I'd suggest leaving your accommodation around 7:00-8:00 am to account for traffic, parking, and any potential delays. This should give you a comfortable buffer to reach the airport with plenty of time to check in, drop off your luggage, and go through security before your 11:00 am flight.",,,,,1.432,3.325,4.746,5.393
+e1 r5 | wer 0.05 | ungraded | 2.525s to speech,2026-10-14T01:29:41.403613+00:00,local_3b,5,42,e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?,"We're thinking of taking the kids out to Lone Pine tomorrow to see the Koalas.
+ How far is that from South Bank?",0.0455,"I'd be happy to help you plan your trip. However, I have to inform you that Lone Pine is actually home to kangaroos and wallabies, not koalas. But don't worry, it's still a great destination!
+
+As for the distance from South Bank, I'm not sure which specific location you're referring to, as there are several places called South Bank in different cities. Could you please provide more context or clarify which South Bank you're asking about?
+
+If you'd like to know the distance to Lone Pine from a specific location, I can try to help you with that. Alternatively, I can provide you with information on how to get to Lone Pine from South Bank, if that's what you're looking for.",,,,,1.393,1.817,2.525,2.783
+e2 r5 | wer 0.09 | ungraded | 3.087s to speech,2026-10-14T01:31:13.256067+00:00,local_3b,5,43,e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?,"We've got a spare day coming up and someone mentioned the Gold Coast.
+ How far is Sir First Paradise from the Brisbane CBD?",0.0909,"I'm not aware of any location called ""Sir First Paradise"" on the Gold Coast or anywhere else. It's possible that it's a misspelling or a non-existent place.
+
+If you're planning a trip to the Gold Coast, I'd be happy to help you with information on how to get there from the Brisbane CBD or provide recommendations for places to visit. However, I would need more accurate information about the location you're referring to.",,,,,1.352,1.82,3.087,3.744
+e3 r5 | wer 0.00 | ungraded | 3.258s to speech,2026-10-14T01:32:42.092457+00:00,local_3b,5,44,e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,"We're at South Bank Parklands and we'd like to see the Queensland Museum. How
+ long is the walk from here?",0.0,"The Queensland Museum is actually located in the Brisbane Riverwalk, which is a bit of a walk from South Bank Parklands.
+
+The walk from South Bank to the Queensland Museum typically takes around 20-25 minutes. You can walk along the South Bank Promenade and then cross the pedestrian bridge to reach the Brisbane Riverwalk. From there, it's a short walk to the museum.
+
+Would you like me to provide more detailed directions or help with getting there?",,,,,1.337,1.779,3.258,3.933
+m1 r5 | wer 0.04 | ungraded | 3.464s to speech,2026-10-14T01:34:14.833614+00:00,local_3b,5,45,m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?","We'd like to get out to Lone Pine from South Bank this morning. What's the
+ quickest way to get there and how long does it take?",0.0385,"I need to correct you again - Lone Pine is actually located in Koala Park, which is about 12 kilometers west of Brisbane's CBD. It's not within walking distance from South Bank.
+
+The quickest way to get to Lone Pine from South Bank would be to drive or take a taxi. The journey typically takes around 15-20 minutes depending on traffic conditions.
+
+Alternatively, you can take the bus. The 555 bus from South Bank to Ashgrove (where Lone Pine is located) takes around 30-40 minutes, depending on traffic. However, this may not be the most convenient option for you.
+
+If you're planning to visit Lone Pine, I can provide more information on the opening hours and admission fees. Would you like me to do that?",,,,,1.374,1.792,3.464,4.192
+m2 r5 | wer 0.04 | ungraded | 3.143s to speech,2026-10-14T01:35:45.222593+00:00,local_3b,5,46,m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?,"We're thinking of heading down to the Gold Coast for the day and catching the train from
+ South Bank Station.
+ How long does that trip take?",0.0385,"I need to correct you again - there is no train station called ""South Bank Station"" in Brisbane. However, there is a South Bank station on the Citygate busway and a South Bank Parklands station on the G:Link busway.
+
+If you're planning to catch the train, I assume you're referring to the train station in the CBD. The train journey from Central Station (CBD) to Varsity Lakes on the Gold Coast typically takes around 45-60 minutes, depending on the line and any potential delays.
+
+However, if you're catching the train from South Bank, it's not a direct option. You can take the bus from South Bank to Central Station, and then transfer to the train to the Gold Coast. The total travel time would be around 1-2 hours, depending on traffic and the route you take.
+
+Would you like more information on the train schedules or bus routes?",,,,,1.469,1.895,3.143,3.627
+m3 r5 | wer 0.11 | ungraded | 2.658s to speech,2026-10-14T01:37:16.333506+00:00,local_3b,5,47,m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?","The kids have been asking about water slides all week, which is the nearest water park to Brisbane and how long is the drive from South Bank?",0.1111,"I'd be happy to help you find a water park for the kids.
+
+The nearest water park to Brisbane is Dreamworld's WhiteWater World, which is located on the Gold Coast. However, I need to correct you - Dreamworld is not exactly next door to the Gold Coast, but it's still a popular destination.
+
+The drive from South Bank to Dreamworld's WhiteWater World typically takes around 1 hour to 1 hour 15 minutes, depending on traffic conditions.
+
+Another option is Wet'n'Wild World, which is also located on the Gold Coast. It's a bit closer to the city than Dreamworld, but still requires a drive of around 45-60 minutes from South Bank.
+
+If you're looking for a more convenient option, you could also consider visiting one of the many indoor water parks in Brisbane, such as Wet'n'Wild Splashworld or AquaDome.
+
+Would you like more information on these options or help with planning a day trip to the water park?",,,,,1.342,1.764,2.658,3.002
+h1 r5 | wer 0.04 | ungraded | 2.527s to speech,2026-10-14T01:38:48.170219+00:00,local_3b,5,48,h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?","We'd like to do Lone Pine and then Mount Koopa in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?",0.0385,"I think there's a bit of confusion here. Lone Pine is a koala sanctuary located in Ashgrove, which is about 12 kilometers west of Brisbane's CBD. However, I need to correct you - Mount Koopa is not a real location in Brisbane.
+
+If you're planning to visit Lone Pine, I can provide more information on the opening hours and admission fees. It's a popular destination for families, and the drive from South Bank would take around 20-30 minutes, depending on traffic.
+
+However, since Mount Koopa is not a real location, I won't be able to provide information on that. If you'd like to replace Mount Koopa with another destination, I'd be happy to help you plan a day trip.
+
+Alternatively, if you're looking for a fun and exciting destination to visit with the kids, I can suggest some other options in the Brisbane area. Just let me know what you're interested in, and I'll do my best to help!",,,,,1.43,1.885,2.527,2.82
+h2 r5 | wer 0.07 | ungraded | 4.34s to speech,2026-10-14T01:40:18.777926+00:00,local_3b,5,49,h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?","We keep hearing about Australia Zoo at Birwa. If we leave South Bank at 9 in the morning, how long is the drive and what time would we get there?",0.0667,"I think there's a bit of confusion here. The correct spelling is ""Beerwah"", not ""Birwa"". Beerwah is a suburb in Queensland, Australia, and Australia Zoo is located there.
+
+The drive from South Bank to Beerwah typically takes around 1 hour to 1 hour 15 minutes, depending on traffic conditions.
+
+If you leave South Bank at 9:00 AM, you can expect to arrive at Australia Zoo around 10:15 AM to 10:30 AM, assuming normal traffic conditions.
+
+Please note that traffic in Queensland can be unpredictable, especially during peak hours or roadworks, so it's always a good idea to check for updates before embarking on your journey.
+
+Would you like more information on Australia Zoo, such as opening hours or admission fees?",,,,,1.499,3.762,4.34,4.634
+h3 r5 | wer 0.10 | ungraded | 4.414s to speech,2026-10-14T01:41:49.755286+00:00,local_3b,5,50,h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?","We want to drive up to Mount Kuthal Lookout, spend an hour there, and be back at South Bank for a 730 dinner booking. What time should we leave?",0.1034,"I think there's a bit of confusion here. There is no Mount Kuthal Lookout in Brisbane. However, I believe you may be thinking of Mount Cootha Lookout, which is a popular spot with a great view of the city.
+
+The drive from South Bank to Mount Cootha typically takes around 20-30 minutes, depending on traffic conditions.
+
+If you want to spend an hour at the lookout and be back at South Bank for 7:30 PM, I would recommend leaving South Bank around 6:30 PM to allow for some flexibility in case of traffic or other delays.
+
+Please note that traffic in Brisbane can be unpredictable, especially during peak hours or roadworks, so it's always a good idea to check for updates before embarking on your journey.
+
+Would you like more information on Mount Cootha Lookout or help with planning your day?",,,,,1.505,3.824,4.414,4.713
+h4 r5 | wer 0.08 | ungraded | 4.653s to speech,2026-10-14T01:43:19.797608+00:00,local_3b,5,51,h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?,"We've got a domestic flight out of Brisbane Airport at 11 tomorrow morning and we're staying at South Bank.
+ What time should we be leaving?",0.08,"I'd be happy to help you plan your departure for the airport.
+
+Since you're staying at South Bank and have a 11:00 AM domestic flight, I would recommend leaving your accommodation around 9:00 AM to allow for some time to check out, grab a bite to eat, and get to the airport.
+
+Additionally, you should also factor in time to check in for your flight, drop off any luggage, and go through security before boarding. I would recommend arriving at the airport at least 2 hours before your scheduled flight time to account for any unexpected delays.
+
+So, to summarize, I would recommend leaving South Bank around 7:00 AM to ensure you arrive at the airport with plenty of time to spare before your 11:00 AM flight.",,,,,1.37,3.834,4.653,5.067
+e1 r6 | wer 0.05 | ungraded | 3.36s to speech,2026-10-14T01:46:19.570181+00:00,local_3b,6,52,e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?,"We're thinking of taking the kids out to Lone Pine tomorrow to see the Koalas.
+ How far is that from South Bank?",0.0455,"I'm happy to help you plan your trip, but I have to inform you that there are no koalas in Lone Pine. Lone Pine is actually a neighborhood in Los Angeles, California, and it's known for its connection to the film industry. However, there is a museum called the Lone Pine Movie Museum, but it doesn't have koalas.
+
+If you're looking to see koalas, you might want to consider visiting a zoo or a wildlife sanctuary that has koalas. But I'd be happy to help you with that if you'd like some recommendations.
+
+As for the distance between South Bank and Lone Pine, it depends on where exactly you're starting from in South Bank. However, I can tell you that Lone Pine is a bit far from most parts of the world, including Australia, where koalas are native. If you're planning to travel to Australia, I'd be happy to help you with some recommendations on where to see koalas.",,,,,1.355,1.761,3.36,3.9
+e2 r6 | wer 0.09 | ungraded | 2.552s to speech,2026-10-14T01:47:51.435013+00:00,local_3b,6,53,e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?,"We've got a spare day coming up and someone mentioned the Gold Coast.
+ How far is Sir First Paradise from the Brisbane CBD?",0.0909,"I'm not familiar with a place called Sir First Paradise. It's possible that it's a private residence or a fictional location. I couldn't find any information about it.
+
+However, if you're thinking of the Gold Coast, I can try to help you with that. The Gold Coast is a popular tourist destination known for its theme parks, beaches, and vibrant nightlife. It's located about 66 kilometers (41 miles) south of Brisbane's central business district (CBD).
+
+If you're looking for information on how to get to the Gold Coast from Brisbane, I can provide you with some general information. The drive typically takes around 1-2 hours depending on traffic, or you can take a train or bus service from Brisbane to the Gold Coast. Let me know if you'd like more specific information!",,,,,1.364,1.797,2.552,2.959
+e3 r6 | wer 0.00 | ungraded | 3.252s to speech,2026-10-14T01:49:20.267903+00:00,local_3b,6,54,e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,"We're at South Bank Parklands and we'd like to see the Queensland Museum.
+ How long is the walk from here?",0.0,"The Queensland Museum is actually located in the Brisbane Riverwalk, which is a bit of a walk from South Bank Parklands.
+
+The walk from South Bank Parklands to the Queensland Museum typically takes around 20-30 minutes. You can follow the Riverwalk path along the Brisbane River, and then head towards the museum. Alternatively, you can take a short taxi ride or use public transportation.
+
+Would you like me to provide more detailed directions or help you plan your route?",,,,,1.32,1.75,3.252,3.912
+m1 r6 | wer 0.04 | ungraded | 2.578s to speech,2026-10-14T01:50:52.720882+00:00,local_3b,6,55,m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?","We'd like to get out to Lone Pine from South Bank this morning. What's the
+ quickest way to get there and how long does it take?",0.0385,"I think there may be a bit of a problem here. Lone Pine is actually located in Los Angeles, California, USA. It's not possible to get to Lone Pine from South Bank in Brisbane, Australia.
+
+If you're looking for a day trip or a quick getaway from Brisbane, I'd be happy to help you explore other options that are closer to home. However, Lone Pine is not a feasible destination for a day trip from Brisbane.
+
+Would you like some suggestions for nearby attractions or activities that you could enjoy instead?",,,,,1.378,1.858,2.578,2.909
+m2 r6 | wer 0.04 | ungraded | 2.467s to speech,2026-10-14T01:52:23.501749+00:00,local_3b,6,56,m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank Station. How long does that trip take?,0.0385,"I think there's a bit of confusion here. There is no South Bank Station on the train network in Brisbane. South Bank is a popular tourist area in Brisbane, but it's not a train station.
+
+If you're planning to head to the Gold Coast, you can take a train from Central Station in Brisbane, which is about a 20-30 minute walk from South Bank. The train journey from Central Station to the Gold Coast Central Station takes around 45-60 minutes, depending on the type of train and the number of stops.
+
+Alternatively, you can also drive or take a bus from South Bank to the Gold Coast. The drive typically takes around 1-2 hours depending on traffic, and bus services are also available.
+
+Would you like more information on how to get to the Gold Coast from South Bank?",,,,,1.351,1.818,2.467,2.791
+m3 r6 | wer 0.07 | ungraded | 2.55s to speech,2026-10-14T01:53:54.747123+00:00,local_3b,6,57,m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?","The kids have been asking about water slides all week, which is the nearest water park to Brisbane, and how long is the drive from South Bank?",0.0741,"That sounds like a fun day out for the kids!
+
+The nearest water park to Brisbane is Dreamworld's WhiteWater World, which is located on the Gold Coast. It's a popular water park with a variety of slides and attractions.
+
+The drive from South Bank to Dreamworld's WhiteWater World typically takes around 1 hour to 1 hour 15 minutes, depending on traffic.
+
+However, I should mention that there's another popular water park on the Gold Coast called Sea World's Water Park, which is also within driving distance from South Bank.
+
+But if you're looking for a more extensive water park experience with a wider range of slides and attractions, Dreamworld's WhiteWater World might be the better option.
+
+Would you like more information on how to get to Dreamworld's WhiteWater World or Sea World's Water Park from South Bank?",,,,,1.377,1.874,2.55,2.891
+h1 r6 | wer 0.04 | ungraded | 2.604s to speech,2026-10-14T01:55:26.747180+00:00,local_3b,6,58,h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?","We'd like to do Lone Pine and then Mount Kuthaw in the same afternoon, starting and finishing at South Bank.
+ How much driving is that altogether?",0.0385,"I think there may be a bit of a problem here. Lone Pine is actually located in Los Angeles, California, USA, which is not possible to visit from South Bank in Brisbane, Australia.
+
+Additionally, I couldn't find any information on a place called Mount Kuthaw. It's possible that it's a misspelling or a non-existent location.
+
+If you're looking for a fun day out with the kids, I'd be happy to suggest some alternative options that are closer to home. However, Lone Pine and Mount Kuthaw are not feasible destinations for a day trip from South Bank.
+
+Would you like some suggestions for nearby attractions or activities that you could enjoy instead?",,,,,1.433,1.863,2.604,2.898
+h2 r6 | wer 0.07 | ungraded | 4.344s to speech,2026-10-14T01:56:57.374009+00:00,local_3b,6,59,h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?","We keep hearing about Australia Zoo at Birwa.
+ If we leave South Bank at 9 in the morning, how long is the drive and what time would we get there?",0.0667,"I think there's a small mistake in the name of the zoo. It's actually Australia Zoo, not Birwa.
+
+Australia Zoo is located in Beerwah, Queensland, which is about 120 kilometers north of Brisbane.
+
+If you leave South Bank at 9 am, assuming normal traffic conditions, the drive to Australia Zoo would take around 1 hour and 30 minutes to 1 hour and 45 minutes.
+
+So, you would arrive at Australia Zoo around 10:30 am to 11:15 am.
+
+Please note that this is an estimate, and the actual drive time may vary depending on traffic and other factors.
+
+Would you like more information on how to get to Australia Zoo from South Bank?",,,,,1.508,3.544,4.344,4.66
+h3 r6 | wer 0.10 | ungraded | 4.257s to speech,2026-10-14T01:58:28.411701+00:00,local_3b,6,60,h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?","We want to drive up to Mount Koval Lookout, spend an hour there, and be back at South Bank for a 7.30 dinner booking. What time should we leave?",0.1034,"I think there may be a bit of a problem here. I couldn't find any information on a place called Mount Koval Lookout. It's possible that it's a misspelling or a non-existent location.
+
+However, I can suggest an alternative. If you're looking for a scenic lookout with a great view, you might consider Mount Coot-tha Lookout, which is located in Brisbane and offers stunning views of the city and surrounding mountains.
+
+If you'd like to plan a visit to Mount Coot-tha Lookout, I can help you with that. Assuming it takes about an hour to spend there, and you want to be back at South Bank for dinner, I would recommend leaving around 5:30 pm to 6:00 pm. This would give you enough time to visit the lookout, and still arrive back at South Bank in time for your 7:30 pm dinner booking.
+
+Would you like more information on how to get to Mount Coot-tha Lookout from South Bank?",,,,,1.54,3.57,4.257,4.538
+h4 r6 | wer 0.08 | ungraded | 5.918s to speech,2026-10-14T01:59:58.298535+00:00,local_3b,6,61,h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?,We've got a domestic flight out of Brisbane Airport at 11 tomorrow morning and we're staying at South Bank. What time should we be leaving?,0.08,"To ensure you arrive at the airport with plenty of time to check in and go through security, I would recommend leaving South Bank around 7:00 am to 7:30 am tomorrow morning.
+
+This will give you enough time to get to the airport, park your vehicle (if you have one), check in for your flight, drop off your luggage, and go through security before your 11:00 am domestic flight departs.
+
+Additionally, you may also want to consider allowing some time for traffic and potential delays, so it's always a good idea to build in a bit of a buffer.
+
+Would you like me to confirm the airport terminal or any other details for your flight?",,,,,1.363,3.602,5.918,6.903
+e1 r7 | wer 0.05 | ungraded | 2.487s to speech,2026-10-14T02:02:58.025479+00:00,local_3b,7,62,e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?,"We're thinking of taking the kids out to Lone Pine tomorrow to see the Koalas.
+ How far is that from South Bank?",0.0455,"I'd be happy to help you plan your trip. However, I have to break the news to you that there are no koalas in Lone Pine. Lone Pine is actually a small town in New South Wales, Australia, and it's known for its connection to the Australian film industry, particularly the Lone Pine Studios.
+
+If you're looking to see koalas, you might want to consider visiting a different location, such as the Lone Pine Koala Sanctuary in Brisbane, Queensland. It's a popular tourist attraction that's home to a large population of koalas.
+
+As for the distance between South Bank and Lone Pine, it's approximately 30 kilometers (19 miles). The drive typically takes around 30-40 minutes, depending on traffic.
+
+But if you're looking to visit the Lone Pine Koala Sanctuary, it's actually located in Brisbane, which is about a 45-minute drive from South Bank. Or, you could consider taking public transportation or booking a tour that includes transportation from South Bank to the sanctuary.
+
+Would you like more information on how to get to the Lone Pine Koala Sanctuary or other attractions in Brisbane?",,,,,1.395,1.796,2.487,2.743
+e2 r7 | wer 0.09 | ungraded | 2.259s to speech,2026-10-14T02:04:30.059861+00:00,local_3b,7,63,e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?,"We've got a spare day coming up and someone mentioned the Gold Coast.
+ How far is Sir First Paradise from the Brisbane CBD?",0.0909,"I think there might be some confusion. There is no place called ""Sir First Paradise"" that I'm aware of. It's possible that it's a misspelling or a made-up name.
+
+However, if you're thinking of the Gold Coast, it's a popular tourist destination known for its theme parks, beaches, and attractions. The Gold Coast is approximately 66 kilometers (41 miles) south-southeast of the Brisbane CBD.
+
+If you're looking for information on how to get to the Gold Coast from the Brisbane CBD, there are several options available, including driving, taking public transportation, or booking a tour. The drive typically takes around 1-2 hours, depending on traffic.
+
+If you could provide more information or clarify the name of the location, I'd be happy to try and assist you further.",,,,,1.348,1.793,2.259,2.523
+e3 r7 | wer 0.00 | ungraded | 3.264s to speech,2026-10-14T02:05:58.930950+00:00,local_3b,7,64,e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,"We're at South Bank Parklands and we'd like to see the Queensland Museum.
+ How long is the walk from here?",0.0,"The Queensland Museum is actually located in the Brisbane Riverwalk, which is a bit of a walk from South Bank Parklands.
+
+The walk typically takes around 20-30 minutes, depending on your pace and the route you take. You can walk along the Riverwalk and cross the pedestrian bridge to get to the museum.
+
+If you're short on time, you can also take a short taxi ride or use public transportation, such as the CityGlider tram or a bus.",,,,,1.338,1.805,3.264,3.896
+m1 r7 | wer 0.04 | ungraded | 2.311s to speech,2026-10-14T02:07:31.381639+00:00,local_3b,7,65,m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?","We'd like to get out to Lone Pine from South Bank this morning. What's the
+ quickest way to get there and how long does it take?",0.0385,"I think there's been a misunderstanding. Lone Pine is a small town in New South Wales, Australia, and it's not possible to get there from South Bank in Brisbane, Queensland, in a short amount of time.
+
+Lone Pine is approximately 1,200 kilometers (750 miles) northwest of Brisbane, and the drive would take around 12-14 hours, depending on traffic and road conditions. There are no direct public transportation options from South Bank to Lone Pine.
+
+If you're interested in visiting the Lone Pine Koala Sanctuary, which is a popular tourist attraction, I would recommend planning a day trip or a longer excursion to Brisbane, where the sanctuary is located, rather than trying to get to Lone Pine from South Bank.",,,,,1.356,1.81,2.311,2.577
+m2 r7 | wer 0.04 | ungraded | 2.332s to speech,2026-10-14T02:09:02.031698+00:00,local_3b,7,66,m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?,"We're thinking of heading down to the Gold Coast for the day and catching the
+ train from South Bank Station. How long does that trip take?",0.0385,"I think there's been a misunderstanding. There is no train station called ""South Bank Station"" in Brisbane. The South Bank area is home to the South Bank Parklands, which is a popular tourist destination, but it does not have a train station.
+
+However, if you're planning to head to the Gold Coast, you can take the train from Central Station in Brisbane. The train ride to the Gold Coast typically takes around 45-60 minutes, depending on the type of train and the number of stops along the way.
+
+You can take the Airtrain from Central Station to the Gold Coast Airport, or the Queensland Rail City network to stations like Surfers Paradise or Broadbeach.",,,,,1.381,1.82,2.332,2.608
+m3 r7 | wer 0.11 | ungraded | 4.292s to speech,2026-10-14T02:10:33.210099+00:00,local_3b,7,67,m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?","The kids have been asking about water slides all week, which is the nearest water park to Brisbane and how long is the drive from South Bank?",0.1111,"There are several water parks near Brisbane, but the nearest one to South Bank would be Dreamworld's WhiteWater World, which is located in Coomera, about 30-40 minutes south of Brisbane.
+
+Another option is Sea World's Water Park, which is also located in Coomera, about 30-40 minutes south of Brisbane.
+
+However, if you're looking for a more traditional water park experience, you might want to consider Wet'n'Wild World, which is located in Ipswich, about an hour's drive west of Brisbane.
+
+All of these water parks offer a range of water slides and other attractions for kids of all ages. But if you're looking for a specific recommendation, I'd say Dreamworld's WhiteWater World is a great option.",,,,,1.383,1.828,4.292,5.351
+h1 r7 | wer 0.04 | ungraded | 2.412s to speech,2026-10-14T02:12:05.486644+00:00,local_3b,7,68,h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?","We'd like to do Lone Pine and then Mount Kuthaw in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?",0.0385,"I think there's been a misunderstanding. There is no Mount Kuthaw in the Brisbane area. However, I believe you might be thinking of Mount Cootha, which is a popular spot for hiking and has great views of the city.
+
+As for Lone Pine, it's a small town in New South Wales, Australia, and it's not possible to visit it from South Bank in Brisbane. Lone Pine is approximately 1,200 kilometers (750 miles) northwest of Brisbane, and the drive would take around 12-14 hours, depending on traffic and road conditions.
+
+It's not feasible to visit both Lone Pine and Mount Cootha in the same afternoon, starting and finishing at South Bank. Both of these locations are quite far from Brisbane, and the driving time would be prohibitively long.
+
+If you're looking for a fun day out with the kids, I'd be happy to recommend some closer options, such as the Lone Pine Koala Sanctuary or the Mt Cootha lookout.",,,,,1.416,1.888,2.412,2.672
+h2 r7 | wer 0.07 | ungraded | 4.106s to speech,2026-10-14T02:13:35.716431+00:00,local_3b,7,69,h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?","We keep hearing about Australia Zoo at Birwa. If we leave South Bank at 9 in the morning, how long is the drive and what time would we get there?",0.0667,"I think there's been a mistake. The correct name of the zoo is Australia Zoo, not Birwa.
+
+Australia Zoo is located in Beerwah, Queensland, which is approximately 120 kilometers (75 miles) north of Brisbane. The drive from South Bank to Australia Zoo typically takes around 1 hour and 15 minutes to 1 hour and 30 minutes, depending on traffic.
+
+If you leave South Bank at 9:00 AM, you can expect to arrive at Australia Zoo around 10:15 AM to 10:45 AM, assuming normal traffic conditions. However, please note that traffic in Queensland can be unpredictable, and the actual arrival time may vary.",,,,,1.437,3.649,4.106,4.323
+h3 r7 | wer 0.10 | ungraded | 4.224s to speech,2026-10-14T02:15:06.553851+00:00,local_3b,7,70,h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?","We want to drive up to Mount Kupa Lookout, spend an hour there, and be back at South Bank for a 7.30 dinner booking.
+ What time should we leave?",0.1034,"I think there's been a misunderstanding. There is no Mount Kupa Lookout in the Brisbane area. However, I believe you might be thinking of Mount Coot-tha, which is a popular spot for hiking and has great views of the city.
+
+Mount Coot-tha is located in Brisbane, and it's a great place to visit for a short hike or to take in the views. If you want to spend an hour there and be back at South Bank for a 7:30 PM dinner booking, I would recommend allowing enough time for the drive and any potential traffic delays.
+
+Assuming normal traffic conditions, I would suggest leaving South Bank around 5:30-6:00 PM to allow for a 1-hour visit to Mount Coot-tha and a reasonable drive back to South Bank. This would put you back at South Bank around 7:00-7:30 PM, which should give you plenty of time to get ready for your 7:30 PM dinner booking.",,,,,1.598,3.774,4.224,4.516
+h4 r7 | wer 0.16 | ungraded | 5.849s to speech,2026-10-14T02:16:36.796878+00:00,local_3b,7,71,h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?,We've got a domestic flight out of Brisbane Airport at 11 tomorrow morning and we're staying at Southbank. What time should we be leaving?,0.16,"Since you're staying at South Bank and the airport is approximately 10-15 kilometers away, I would recommend allowing at least 45 minutes to 1 hour for traffic and parking.
+
+Assuming normal traffic conditions, I would suggest leaving your accommodation at South Bank around 9:30-10:00 AM to reach the airport with plenty of time to check in, drop off your luggage, and go through security before your 11:00 AM domestic flight.",,,,,1.368,3.71,5.849,6.887
+e1 r8 | wer 0.09 | ungraded | 2.509s to speech,2026-10-14T02:19:36.486089+00:00,local_3b,8,72,e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?,"We're thinking of taking the kids out to loan Pine tomorrow to see the Koalas.
+ How far is that from South Bank?",0.0909,"I'd be happy to help you plan your trip. However, I have to let you know that I'm not familiar with a place called ""Loan Pine"" or its location in relation to South Bank. Could you please provide more context or information about where Loan Pine is? I'd be happy to try and assist you in finding the distance or providing directions.",,,,,1.391,1.817,2.509,2.812
+e2 r8 | wer 0.00 | ungraded | 2.47s to speech,2026-10-14T02:21:08.150532+00:00,local_3b,8,73,e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?,"We've got a spare day coming up and someone mentioned the Gold Coast.
+ How far is Surfers Paradise from the Brisbane CBD?",0.0,The Gold Coast is a great destination to consider. Surfers Paradise is approximately 66 kilometers south-southeast of the Brisbane CBD. The drive typically takes around 1 hour to 1 hour 15 minutes depending on traffic conditions. You can also consider public transportation or shuttle services if you prefer. Would you like me to help with any other travel-related questions or suggestions for your day out?,,,,,1.372,1.84,2.47,2.785
+e3 r8 | wer 0.00 | ungraded | 3.267s to speech,2026-10-14T02:22:37.245044+00:00,local_3b,8,74,e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,"We're at South Bank Parklands and we'd like to see the Queensland Museum.
+ How long is the walk from here?",0.0,"The Queensland Museum is actually located in the Brisbane Riverwalk, which is a bit of a walk from South Bank Parklands. The walk would take around 20-25 minutes. Alternatively, you can take a short tram ride or a taxi to get there. Would you like me to provide more information on public transportation options or recommend a specific route?",,,,,1.327,1.773,3.267,3.884
+m1 r8 | wer 0.04 | ungraded | 2.493s to speech,2026-10-14T02:24:09.738679+00:00,local_3b,8,75,m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?","We'd like to get out to Lone Pine from South Bank this morning. What's the
+ quickest way to get there and how long does it take?",0.0385,"Lone Pine Koala Sanctuary is a great destination. The quickest way to get there from South Bank would be to take a taxi or ride-hailing service, as it's approximately 10 kilometers north of South Bank. The drive typically takes around 15-20 minutes, depending on traffic conditions. You can also consider taking public transportation, such as the bus, but the journey may take a bit longer. Would you like me to provide more information on bus routes or schedules?",,,,,1.403,1.822,2.493,2.84
+m2 r8 | wer 0.04 | ungraded | 2.468s to speech,2026-10-14T02:25:40.482159+00:00,local_3b,8,76,m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?,"We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank Station.
+ How long does that trip take?",0.0385,"I think there's a bit of confusion here. There is no train station at South Bank in Brisbane. The closest train station is Roma Street Station, which is about 2 kilometers away from South Bank. The train network in Brisbane doesn't extend all the way to the Gold Coast. To get to the Gold Coast, you would need to take a bus or drive. Would you like me to help with information on bus routes or driving directions?",,,,,1.381,1.839,2.468,2.792
+m3 r8 | wer 0.07 | ungraded | 2.391s to speech,2026-10-14T02:27:11.789641+00:00,local_3b,8,77,m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?","The kids have been asking about water slides all week, which is the nearest water park to Brisbane, and how long is the drive from South Bank?",0.0741,"A fun day out for the kids! The nearest water park to Brisbane is Dreamworld's WhiteWater World, which is actually located on the Gold Coast. However, I think you might be referring to Wet'n'Wild World, which is also on the Gold Coast.
+
+If you're looking for a water park closer to Brisbane, you might consider Wet'n'Wild World's sister park, Wet'n'Wild Brisbane, but it's actually closed permanently.
+
+If you're willing to head to the Gold Coast, the drive from South Bank to Wet'n'Wild World typically takes around 1 hour to 1 hour 15 minutes, depending on traffic conditions. Alternatively, you could consider other water parks on the Gold Coast, such as Dreamworld's WhiteWater World or Sea World's Water Park. Would you like more information on any of these options?",,,,,1.37,1.895,2.391,2.588
+h1 r8 | wer 0.04 | ungraded | 2.576s to speech,2026-10-14T02:28:43.856843+00:00,local_3b,8,78,h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?","We'd like to do Lone Pine and then Mount Kutha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?",0.0385,"I think there's a bit of confusion here. There is no Mount Kutha in Brisbane. I believe you might be thinking of Mount Cootha, which is a mountain in Ipswich, Queensland, about an hour and a half west of Brisbane.
+
+Lone Pine Koala Sanctuary is located in Brisbane, and it's about 10 kilometers north of South Bank. If you're planning to visit Lone Pine, that's a relatively short drive.
+
+However, if you're planning to visit Mount Cootha, that would require a longer drive, and it might not be feasible to visit both Lone Pine and Mount Cootha in the same afternoon, especially if you're starting and finishing at South Bank.
+
+Would you like me to help with more information on Lone Pine or suggest alternative activities that are closer to South Bank?",,,,,1.487,1.954,2.576,2.863
+h2 r8 | wer 0.07 | ungraded | 4.014s to speech,2026-10-14T02:30:14.307393+00:00,local_3b,8,79,h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?","We keep hearing about Australia Zoo at Birwa.
+ If we leave South Bank at 9 in the morning, how long is the drive and what time would we get there?",0.0667,"I think there's a bit of a mistake there! The correct name of the zoo is Australia Zoo, and it's located in Beerwah, which is about 120 kilometers north of Brisbane, not Birwa.
+
+If you leave South Bank at 9 am, assuming normal traffic conditions, the drive to Australia Zoo would take around 2 hours to 2 hours 15 minutes. This is because Beerwah is a significant distance from Brisbane, and the road conditions can be affected by traffic and roadworks.
+
+So, if you leave South Bank at 9 am, you would likely arrive at Australia Zoo around 11:15 am to 11:45 am. However, please note that this is just an estimate, and you should check for any road closures or construction before embarking on your journey. Would you like me to help with more information on Australia Zoo or suggest alternative activities?",,,,,1.548,3.372,4.014,4.258
+h3 r8 | wer 0.10 | ungraded | 4.168s to speech,2026-10-14T02:31:45.173747+00:00,local_3b,8,80,h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?","We want to drive up to Mount Kupa Lookout, spend an hour there, and be back at
+ South Bank for a 730 dinner booking. What time should we leave?",0.1034,"I think there's a bit of confusion here. There is no Mount Kupa Lookout in Brisbane. I believe you might be thinking of Mount Cootha, which is a mountain in Ipswich, Queensland, about an hour and a half west of Brisbane.
+
+However, Mount Cootha is not exactly a lookout, but rather a mountain with a scenic view. If you'd like to visit Mount Cootha, I can help you plan your trip.
+
+Assuming you'd like to visit Mount Cootha, and considering the drive time from South Bank to Mount Cootha (around 1 hour 30 minutes), and spending an hour there, you would need to leave South Bank by around 4:30 pm to arrive back at South Bank by 7:30 pm.
+
+Please note that this is just an estimate, and you should check for any road closures or construction before embarking on your journey. Would you like me to help with more information on Mount Cootha or suggest alternative activities?",,,,,1.564,3.576,4.168,4.445
+h4 r8 | wer 0.08 | ungraded | 6.139s to speech,2026-10-14T02:33:15.301744+00:00,local_3b,8,81,h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?,"We've got a domestic flight out of Brisbane Airport at 11 tomorrow morning and we're
+ staying at South Bank.
+ What time should we be leaving?",0.08,"Since you're staying at South Bank and need to get to Brisbane Airport for your 11 am domestic flight, I'd recommend leaving South Bank by 8-9 am to account for traffic and any potential delays. This will give you enough time to get to the airport, check in, and go through security before your flight departs.",,,,,1.394,3.665,6.139,7.321
+e1 r9 | wer 0.05 | ungraded | 2.518s to speech,2026-10-14T02:36:14.987681+00:00,local_3b,9,82,e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?,"We're thinking of taking the kids out to Lone Pine tomorrow to see the Koalas.
+ How far is that from South Bank?",0.0455,"I'd be happy to help you plan your trip! However, I have to inform you that there are no koalas in Lone Pine. Lone Pine is actually a neighborhood in Los Angeles, California, and it's home to the Forest Service's Pacific Southwest Museum. 
+
+If you're interested in seeing koalas, you might want to consider visiting a zoo or a wildlife sanctuary that has koalas on display. Some zoos in Australia, where koalas are native, have exhibits where you can see these adorable animals.
+
+If you're looking for a fun day out with the kids, I'd be happy to help you explore other options in the South Bank area. What type of activities are you interested in?",,,,,1.353,1.836,2.518,2.815
+e2 r9 | wer 0.05 | ungraded | 2.78s to speech,2026-10-14T02:37:46.802957+00:00,local_3b,9,83,e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?,"We've got a spare day coming up and someone mentioned the Gold Coast.
+ How far is Surfer's Paradise from the Brisbane CBD?",0.0455,"The Gold Coast is a great destination for a day trip or a longer stay.
+
+Surfer's Paradise is approximately 66 kilometers (41 miles) south-southeast of the Brisbane CBD. The drive typically takes around 45 minutes to an hour, depending on traffic conditions.",,,,,1.397,1.818,2.78,3.214
+e3 r9 | wer 0.00 | ungraded | 3.196s to speech,2026-10-14T02:39:15.740260+00:00,local_3b,9,84,e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,"We're at South Bank Parklands and we'd like to see the Queensland Museum.
+ How long is the walk from here?",0.0,"The Queensland Museum is actually located in the Brisbane Riverwalk, which is a bit of a walk from South Bank Parklands.
+
+The walk typically takes around 10-15 minutes, depending on your pace. You can head towards the South Bank Riverwalk and follow the path along the river to get to the museum.",,,,,1.293,1.73,3.196,3.826
+m1 r9 | wer 0.04 | ungraded | 2.3s to speech,2026-10-14T02:40:48.034948+00:00,local_3b,9,85,m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?","We'd like to get out to Lone Pine from South Bank this morning. What's the
+ quickest way to get there and how long does it take?",0.0385,"I think there's been a misunderstanding! Lone Pine is actually located in Los Angeles, California, USA. It's not possible to visit Lone Pine from South Bank in Brisbane, Australia.
+
+If you're looking for a day trip from Brisbane, I'd be happy to help you explore other options in the area. Alternatively, if you're interested in visiting a koala sanctuary, I can suggest some options in the Brisbane area.",,,,,1.435,1.805,2.3,2.581
+m2 r9 | wer 0.04 | ungraded | 2.856s to speech,2026-10-14T02:42:18.817888+00:00,local_3b,9,86,m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?,"We're thinking of heading down to the Gold Coast for the day and catching the
+ train from South Bank Station. How long does that trip take?",0.0385,"Unfortunately, there is no train station called ""South Bank Station"" in Brisbane. The South Bank area is served by the South Bank Transit Centre, which is a bus interchange.
+
+However, if you're planning to take the train to the Gold Coast, you can take the train from Central Station in Brisbane. The journey to the Gold Coast Central Station typically takes around 1 hour and 20 minutes, depending on the type of train and the number of stops along the way.",,,,,1.445,1.896,2.856,3.345
+m3 r9 | wer 0.07 | ungraded | 2.374s to speech,2026-10-14T02:43:50.235084+00:00,local_3b,9,87,m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?","The kids have been asking about water slides all week, which is the nearest water park to Brisbane, and how long is the drive from South Bank?",0.0741,"A fun day out for the kids! The nearest water park to Brisbane is Wet'n'Wild World, which is located on the Gold Coast.
+
+The drive from South Bank to Wet'n'Wild World typically takes around 1 hour and 15 minutes to 1 hour and 30 minutes, depending on traffic conditions.",,,,,1.391,1.869,2.374,2.576
+h1 r9 | wer 0.04 | ungraded | 2.271s to speech,2026-10-14T02:45:22.460401+00:00,local_3b,9,88,h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?","We'd like to do Lone Pine and then Mount Kuthaw in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?",0.0385,"I think there's been a misunderstanding! Lone Pine is actually located in Los Angeles, California, USA, and it's not possible to visit it from South Bank in Brisbane, Australia.
+
+Additionally, I couldn't find any information on a mountain called ""Mount Kuthaw"" in the Brisbane area.
+
+If you're looking for a fun day out with the kids, I'd be happy to suggest some options in the Brisbane area. Perhaps we could explore some of the local parks or water parks instead?",,,,,1.28,1.771,2.271,2.507
+h2 r9 | wer 0.07 | ungraded | 3.488s to speech,2026-10-14T02:46:52.712708+00:00,local_3b,9,89,h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?","We keep hearing about Australia Zoo at Birwa.
+ If we leave South Bank at 9 in the morning, how long is the drive and what time would
+ we get there?",0.0667,"I think there's a small mistake! The correct spelling is ""Beerwah"", not ""Birwa"".
+
+Australia Zoo is located in Beerwah, Queensland, and it's about a 2-hour drive from South Bank in Brisbane.
+
+If you leave South Bank at 9 am, you can expect to arrive at Australia Zoo around 11 am.",,,,,1.528,3.028,3.488,3.705
+h3 r9 | wer 0.10 | ungraded | 3.51s to speech,2026-10-14T02:48:23.623758+00:00,local_3b,9,90,h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?","We want to drive up to Mount Kupa Lookout, spend an hour there, and be back at South Bank for a 7.30 dinner booking. What time should we leave?",0.1034,"I think there's been a misunderstanding! There is no Mount Kupa Lookout in the Brisbane area. However, I believe you may be thinking of Mount Coot-tha Lookout, which is a popular spot in Brisbane.
+
+If you'd like to visit Mount Coot-tha Lookout and be back at South Bank for a 7:30 pm dinner booking, I'd recommend allowing at least 2-3 hours for the drive and visit, depending on traffic and how much time you spend at the lookout.
+
+Assuming a 2-hour drive and a 1-hour visit, you could aim to leave South Bank around 4-4:30 pm to arrive at Mount Coot-tha Lookout and return to South Bank by 6-6:30 pm, with some buffer time in case of unexpected delays. This would give you plenty of time to get back to South Bank before your 7:30 pm dinner booking.",,,,,1.502,3.068,3.51,3.792
+h4 r9 | wer 0.08 | ungraded | 4.595s to speech,2026-10-14T02:49:53.705072+00:00,local_3b,9,91,h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?,We've got a domestic flight out of Brisbane Airport at 11 tomorrow morning and we're staying at South Bank. What time should we be leaving?,0.08,"To catch your domestic flight, I'd recommend allowing plenty of time for check-in, baggage drop-off, and security screening.
+
+Assuming you're staying at South Bank and the airport is about a 15-20 minute drive, I'd recommend leaving your accommodation around 7-8 am to account for traffic and parking.
+
+Additionally, you should also factor in time to check-in online, print or retrieve your boarding pass, and drop off any luggage. Most airlines recommend checking in at least 2 hours prior to your flight.
+
+So, to be on the safe side, I'd suggest leaving your accommodation by 6:30-7 am to ensure you arrive at the airport with plenty of time to spare before your 11 am flight.",,,,,1.333,3.168,4.595,5.309
+e1 r10 | wer 0.05 | ungraded | 3.902s to speech,2026-10-14T02:52:53.373748+00:00,local_3b,10,92,e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?,"We're thinking of taking the kids out to Lone Pine tomorrow to see the Koalas.
+ How far is that from South Bank?",0.0455,"I'd be happy to help you plan your trip, but I have to advise that Lone Pine is actually home to koalas, but it's not in South Bank. Lone Pine is located in Sydney, Australia, and it's a popular tourist destination for koala sightings. South Bank, on the other hand, is a neighborhood in Brisbane, Queensland, Australia.
+
+If you're looking for koala sightings in Brisbane, you might want to consider visiting the Lone Pine Koala Sanctuary, which is about a 30-minute drive from the city center. However, I'd be happy to help you with more information on planning your trip to Lone Pine or other attractions in Brisbane if you'd like!",,,,,1.375,1.86,3.902,4.623
+e2 r10 | wer 0.09 | ungraded | 2.539s to speech,2026-10-14T02:54:25.205139+00:00,local_3b,10,93,e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?,"We've got a spare day coming up and someone mentioned the Gold Coast.
+ How far is Sir First Paradise from the Brisbane CBD?",0.0909,"I'm not familiar with a place called Sir First Paradise. It's possible that it's a private residence or a location that isn't well-known. If you could provide more context or information about where Sir First Paradise is located, I'd be happy to try and help you estimate the distance from the Brisbane CBD.
+
+However, if you're thinking of the Gold Coast, I can try and help you with that. The Gold Coast is a popular tourist destination known for its theme parks, beaches, and resorts. If you're planning to visit the Gold Coast from Brisbane, the distance is approximately 66 kilometers (41 miles) and takes around 45-60 minutes to drive depending on traffic conditions.",,,,,1.356,1.812,2.539,2.981
+e3 r10 | wer 0.10 | ungraded | 3.128s to speech,2026-10-14T02:55:54.132374+00:00,local_3b,10,94,e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?,"We're at Southbank Parklands and we'd like to see the Queensland Museum.
+ How long is the walk from here?",0.1,"The Queensland Museum is actually located in Brisbane City, which is a bit further away from South Bank Parklands. The walk from South Bank Parklands to the Queensland Museum would not be a feasible or safe option, as it's a significant distance.
+
+If you're looking for ways to get to the Queensland Museum, I can suggest taking public transportation or driving. The museum is approximately a 20-30 minute drive from South Bank Parklands, depending on traffic conditions. You can also take the train or bus from South Bank Station, which is a short walk from the parklands.",,,,,1.336,1.797,3.128,3.791
+m1 r10 | wer 0.04 | ungraded | 4.104s to speech,2026-10-14T02:57:26.746366+00:00,local_3b,10,95,m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?","We'd like to get out to Lone Pine from South Bank this morning. What's the
+ quickest way to get there and how long does it take?",0.0385,"I'd love to help you plan your trip, but I have to advise that Lone Pine is actually located in Sydney, Australia, which is about a 3-hour drive or flight from Brisbane. It's not possible to get to Lone Pine from South Bank in the morning, as it's too far away.
+
+If you're interested in visiting koalas, you might want to consider visiting the Lone Pine Koala Sanctuary, which is a popular tourist destination in Sydney. Alternatively, you could consider visiting the Queensland Koala Sanctuary in Brisbane, which is a more local option. Would you like more information on either of these options?",,,,,1.397,1.857,4.104,4.98
+m2 r10 | wer 0.04 | ungraded | 2.874s to speech,2026-10-14T02:58:57.334341+00:00,local_3b,10,96,m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank Station. How long does that trip take?,0.0385,"I'd be happy to help you plan your trip to the Gold Coast! However, I have to advise that there is no train station at South Bank in Brisbane. The South Bank area is served by buses and ferries, but not trains.
+
+If you're planning to take the train, you would need to head to Central Station in Brisbane City. From there, you can take a train to the Gold Coast, which takes around 45-60 minutes depending on the type of train and the number of stops.
+
+Alternatively, you can drive or take a bus from South Bank to the Gold Coast, which would take around 1-2 hours depending on traffic conditions. Would you like more information on getting to the Gold Coast by train or other means?",,,,,1.42,1.936,2.874,3.296
+m3 r10 | wer 0.11 | ungraded | 4.416s to speech,2026-10-14T03:00:28.619450+00:00,local_3b,10,97,m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?","The kids have been asking about water slides all week, which is the nearest water park to Brisbane and how long is the drive from South Bank?",0.1111,"There are several water parks near Brisbane, but the nearest one to South Bank would be Dreamworld's WhiteWater World or Sea World's Water Park, however, the most popular one is Wet'n'Wild World.
+
+Wet'n'Wild World is approximately a 1-hour drive from South Bank, depending on traffic conditions. It's a great place for the kids to have some fun in the sun!",,,,,1.384,1.873,4.416,5.306
+h1 r10 | wer 0.04 | ungraded | 2.833s to speech,2026-10-14T03:02:00.558065+00:00,local_3b,10,98,h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?","We'd like to do Lone Pine and then Mount Koopa in the same afternoon, starting and finishing at South Bank.
+ How much driving is that altogether?",0.0385,"I think there may be a bit of a problem with your plans. Lone Pine is actually located in Sydney, Australia, which is about a 3-hour flight or a 9-hour drive from Brisbane. It's not possible to visit Lone Pine in the same afternoon as starting and finishing at South Bank.
+
+Additionally, I couldn't find any information on a place called ""Mount Koopa"" in or around Brisbane. It's possible that it's a fictional location or a mistake.
+
+If you're looking for a fun day out with the kids, I'd be happy to suggest some alternative options that are closer to South Bank. Perhaps we could look at visiting one of the theme parks or water parks in the Brisbane area?",,,,,1.538,1.986,2.833,3.152
+h2 r10 | wer 0.07 | ungraded | 4.364s to speech,2026-10-14T03:03:31.097496+00:00,local_3b,10,99,h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?","We keep hearing about Australia Zoo at Birwa. If we leave South Bank at 9 in the morning,
+ how long is the drive and what time would we get there?",0.0667,"I think there may be a small mistake in the name of the zoo. The correct name is Australia Zoo, not Birwa.
+
+Australia Zoo is located in Beerwah, Queensland, which is about a 2-hour drive from South Bank in Brisbane. If you leave South Bank at 9:00 AM, you can expect to arrive at Australia Zoo around 11:00 AM, depending on traffic conditions.",,,,,1.53,3.492,4.364,4.691
+h3 r10 | wer 0.14 | ungraded | 4.076s to speech,2026-10-14T03:05:02.009121+00:00,local_3b,10,100,h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?","We want to drive up to Mount Kupa lookout, spend an hour there, and be back at South Bank for a 730 interbooking. What time should we leave?",0.1379,"I think there may be a problem with your plans. There is no Mount Kupa lookout in the Brisbane area. It's possible that you may be thinking of a different location or a fictional place.
+
+If you'd like to visit a lookout with a similar name, I can suggest the Mount Coot-tha lookout, which is a popular spot in Brisbane. However, I would need to recalculate the driving time and schedule to ensure that you can spend an hour there and arrive back at South Bank in time for your 7:30 AM breakfast.
+
+If you'd like, I can provide you with more information on visiting Mount Coot-tha lookout or suggest an alternative activity that can fit into your schedule.",,,,,1.522,3.448,4.076,4.369
+h4 r10 | wer 0.08 | ungraded | 4.129s to speech,2026-10-14T03:06:31.984357+00:00,local_3b,10,101,h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?,We've got a domestic flight out of Brisbane Airport at 11 tomorrow morning and we're staying at South Bank. What time should we be leaving?,0.08,"I'd be happy to help you plan your departure time for the airport. However, I would recommend checking with your airline for their recommended departure time, as it may vary depending on the flight schedule and any security checks that need to be completed.
+
+As a general rule, it's a good idea to arrive at the airport at least 2 hours before your scheduled departure time for domestic flights. This will give you plenty of time to check in, drop off your luggage, go through security, and reach your gate before boarding starts.
+
+So, if your domestic flight is at 11:00 AM tomorrow morning, I would recommend aiming to leave South Bank by around 8:00-9:00 AM to allow for a comfortable and stress-free journey to the airport.",,,,,1.386,3.274,4.129,4.62

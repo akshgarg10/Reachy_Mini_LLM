@@ -32,6 +32,7 @@ from reachy_mini_conversation_app.local_llm_client import stream_chat_completion
 from reachy_mini_conversation_app.local_speech.stt import WhisperClient
 from reachy_mini_conversation_app.local_speech.tts import PiperSynthesizer
 from reachy_mini_conversation_app.local_speech.vad import SILERO_SAMPLE_RATE, SileroVad, TurnSegmenter
+from reachy_mini_conversation_app.local_speech.web_search import SearchCache, tavily_search
 from reachy_mini_conversation_app.audio.head_wobbler import SAMPLE_RATE as HEAD_WOBBLER_SAMPLE_RATE
 from reachy_mini_conversation_app.tools.core_tools import ToolDependencies, dispatch_tool_call, get_tool_specs
 
@@ -105,6 +106,72 @@ def _pop_complete_sentence(buffer: str) -> Tuple[Optional[str], str]:
     return buffer[: match.end()].strip(), buffer[match.end() :]
 
 
+# Markdown that a reader skims but a speech synthesiser pronounces. Qwen3 and other
+# instruction-tuned models emit **bold** and bullet lists even when told to write speech;
+# Piper reads the asterisks aloud. Applied to the spoken text and to what is logged, so
+# the transcript matches the utterance.
+_MD_PATTERNS = [
+    (re.compile(r"\[([^\]]+)\]\([^)]+\)"), r"\1"),   # [text](url) -> text
+    (re.compile(r"(\*\*|__)(.+?)\1", re.S), r"\2"),     # **bold** / __bold__
+    (re.compile(r"(?<!\w)[*_](\S(?:.*?\S)?)[*_](?!\w)", re.S), r"\1"),  # *italic*
+    (re.compile(r"`+([^`]+)`+"), r"\1"),               # `code`
+    (re.compile(r"^\s{0,3}#{1,6}\s+", re.M), ""),       # ### heading
+    (re.compile(r"^\s{0,3}[-*+]\s+", re.M), ""),        # - bullet
+    (re.compile(r"^\s{0,3}\d+[.)]\s+", re.M), ""),      # 1. numbered
+]
+
+
+def _strip_markdown(text: str) -> str:
+    """Remove markdown formatting so it is not pronounced."""
+    for pattern, repl in _MD_PATTERNS:
+        text = pattern.sub(repl, text)
+    return text
+
+
+_THINK_OPEN, _THINK_CLOSE = "<think>", "</think>"
+
+
+def _strip_reasoning(chunk: str, state: dict) -> str:
+    """Drop <think>...</think> spans from a streamed reply, across chunk boundaries.
+
+    Reasoning models (Qwen3, DeepSeek-R1 and similar) emit their chain of thought before
+    the answer. Everything this handler produces is spoken aloud word for word, so without
+    this the robot reads its own deliberation to the guest. The tags can be split across
+    deltas, so the open/close state carries between calls and a trailing partial tag is
+    held back rather than emitted.
+    """
+    out = []
+    buf = state.get("carry", "") + chunk
+    while buf:
+        if state.get("in_think"):
+            end = buf.find(_THINK_CLOSE)
+            if end == -1:
+                # keep just enough to recognise a close tag split across chunks
+                state["carry"] = buf[-(len(_THINK_CLOSE) - 1):] if len(buf) >= len(_THINK_CLOSE) else buf
+                return "".join(out)
+            buf = buf[end + len(_THINK_CLOSE):]
+            state["in_think"] = False
+            continue
+        start = buf.find(_THINK_OPEN)
+        if start == -1:
+            # hold back a possible partial open tag at the tail
+            keep = 0
+            for n in range(min(len(_THINK_OPEN) - 1, len(buf)), 0, -1):
+                if _THINK_OPEN.startswith(buf[-n:]):
+                    keep = n
+                    break
+            if keep:
+                out.append(buf[:-keep]); state["carry"] = buf[-keep:]
+            else:
+                out.append(buf); state["carry"] = ""
+            return "".join(out)
+        out.append(buf[:start])
+        buf = buf[start + len(_THINK_OPEN):]
+        state["in_think"] = True
+    state["carry"] = ""
+    return "".join(out)
+
+
 def _resample_int16(audio: NDArray[np.int16], orig_sr: int, target_sr: int) -> NDArray[np.int16]:
     """Resample int16 PCM to a new rate.
 
@@ -170,7 +237,28 @@ class LocalSpeechHandler(AsyncStreamHandler):
         self._turn_index = 0
         # Turns counted within the current set, and which set we're on. Used to clear the
         # dialog between eval sets so each repeat starts from a clean conversation.
+        # Web search: cache lives beside the turn log, so one run == one set of searches and
+        # a different model (new log) retrieves afresh.
+        self._search_key = config.REACHY_MINI_TAVILY_API_KEY
+        self._search_cache: Optional[SearchCache] = None
+        if self._search_key:
+            questions: list[str] = []
+            qpath = config.REACHY_MINI_SEARCH_QUESTIONS
+            if qpath and Path(qpath).exists():
+                import csv as _csv
+                with open(qpath, newline="", encoding="utf-8") as f:
+                    questions = [r["question"] for r in _csv.DictReader(f) if r.get("question")]
+            cache_path = (
+                self._turn_log_path.with_name(self._turn_log_path.stem + "_search.json")
+                if self._turn_log_path is not None
+                else Path.home() / "turnlogs" / "search_cache.json"
+            )
+            self._search_cache = SearchCache(cache_path, questions)
+            logger.info("Web search enabled (%d questions known, cache %s)",
+                        len(questions), cache_path.name)
+
         self._reset_every = config.REACHY_MINI_DIALOG_RESET_EVERY
+        self._warmup_turns = config.REACHY_MINI_DIALOG_WARMUP_TURNS
         self._set_index = 1
         self._turns_in_set = 0
         if self._turn_log_path is not None:
@@ -259,11 +347,46 @@ class LocalSpeechHandler(AsyncStreamHandler):
 
         await self.output_queue.put(AdditionalOutputs({"role": "user", "content": transcript}))
 
+        search_mode = "off"
+        search_context = ""
+        # The warm-up turn is not a question - searching it spends a call and caches a
+        # result nothing will look up.
+        if self._search_cache is not None and self._turn_index >= self._warmup_turns:
+            key = self._search_cache.key_for(transcript)
+            cached = self._search_cache.get(key)
+            if cached is not None:
+                search_context, search_mode = cached, "cached"
+            else:
+                search_context = await tavily_search(
+                    transcript, self._search_key, config.REACHY_MINI_SEARCH_MAX_RESULTS
+                )
+                search_mode = "live" if search_context else "failed"
+                if search_context:
+                    self._search_cache.put(key, transcript, search_context)
+            logger.info("Web search [%s] %.2fs -> %d chars | query: %r",
+                        search_mode, time.monotonic() - t_stt_done,
+                        len(search_context), transcript[:70])
+            if search_context:
+                # Printed in full rather than logged at debug level: during a run this is the
+                # only way to see what the model was actually grounded on, and a wrong answer
+                # built on a bad retrieval looks identical to one built on no retrieval.
+                for line in search_context.splitlines():
+                    logger.info("    | %s", line[:200])
+
+        system_content = LOCAL_SPEECH_MODE_PREAMBLE + get_session_instructions()
+        if search_context:
+            system_content += (
+                "\n\nWEB SEARCH RESULTS for the guest's question. Treat these as current and "
+                "authoritative, and prefer them over your own recollection where they differ. "
+                "Answer in your own words - do not read out URLs or cite sources aloud.\n"
+                + search_context
+            )
+
         # Not appended to self._dialog yet: barge-in cancels this task mid-turn, and a user
         # message recorded without its reply leaves two user messages back to back in the
         # history. Both halves are appended together once the reply exists.
         messages = [
-            {"role": "system", "content": LOCAL_SPEECH_MODE_PREAMBLE + get_session_instructions()},
+            {"role": "system", "content": system_content},
             *self._dialog[-12:],
             {"role": "user", "content": transcript},
         ]
@@ -276,6 +399,7 @@ class LocalSpeechHandler(AsyncStreamHandler):
         # streaming tool call.
         buffer = ""
         full_reply = ""
+        think_state: dict[str, Any] = {"in_think": False, "carry": ""}
         # Three separate moments, often seconds apart on this hardware:
         #   first token    - the LLM has produced anything at all (prompt processing done)
         #   first sentence - enough text exists to hand Piper something speakable
@@ -308,6 +432,9 @@ class LocalSpeechHandler(AsyncStreamHandler):
                     continue
                 if t_first_token is None:
                     t_first_token = time.monotonic()
+                content = _strip_markdown(_strip_reasoning(content, think_state))
+                if not content:
+                    continue
                 buffer += content
                 full_reply += content
                 sentence, buffer = _pop_complete_sentence(buffer)
@@ -356,6 +483,7 @@ class LocalSpeechHandler(AsyncStreamHandler):
             t_first_audio=t_first_sentence,
             t_first_token=t_first_token,
             t_reply_done=t_reply_done,
+            search=search_mode,
         )
         self._end_of_turn()
         await self.output_queue.put(AdditionalOutputs({"role": "assistant", "content": full_reply}))
@@ -449,6 +577,7 @@ class LocalSpeechHandler(AsyncStreamHandler):
         t_reply_done: float,
         t_first_token: float | None = None,
         tool: str | None = None,
+        search: str = "off",
     ) -> None:
         """Append one completed turn to the JSONL turn log, if one is configured.
 
@@ -469,6 +598,7 @@ class LocalSpeechHandler(AsyncStreamHandler):
             "transcript": transcript,
             "reply": reply,
             "tool_call": tool,
+            "search": search,
             "stt_transcribe_s": round(t_stt_done - t_turn_start, 3),
             "time_to_first_token_s": round(t_first_token - t_turn_start, 3) if t_first_token else None,
             "time_to_first_sentence_s": round(t_first_audio - t_turn_start, 3) if t_first_audio else None,
@@ -493,6 +623,12 @@ class LocalSpeechHandler(AsyncStreamHandler):
         still in context.
         """
         if self._reset_every <= 0:
+            return
+        if self._turn_index <= self._warmup_turns:
+            # Warm-up turn: logged, but it belongs to no set. Drop its history so the first
+            # real question starts clean, and leave the set counter alone.
+            self._dialog.clear()
+            logger.info("Local speech: warm-up turn %d done - history cleared", self._turn_index)
             return
         self._turns_in_set += 1
         if self._turns_in_set >= self._reset_every:

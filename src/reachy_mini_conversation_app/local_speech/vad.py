@@ -76,7 +76,11 @@ class SileroVad:
 # resets the accumulated utterance and the leading word/sound gets silently dropped.
 # Must exceed the largest min_speech_hops we expect, so it always covers a full
 # accumulation run plus a few hops of true pre-speech lead-in.
-PREROLL_HOPS = 15
+# 40 hops x 32ms = ~1.28s of audio kept before the VAD locks on. 15 hops (480ms) was not
+# enough: the first question of a run lost its opening words ("What are the must-see
+# attractions" transcribed as "sea attractions", WER 0.45), because a speaker-played
+# utterance ramps up over a syllable or two before crossing the threshold.
+PREROLL_HOPS = 40
 
 
 class TurnSegmenter:

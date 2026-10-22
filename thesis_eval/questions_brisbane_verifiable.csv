@@ -1,0 +1,11 @@
+id,difficulty,question
+e1,easy,We're thinking of taking the kids out to Lone Pine tomorrow to see the koalas. How far is that from South Bank?
+e2,easy,We've got a spare day coming up and someone mentioned the Gold Coast. How far is Surfers Paradise from the Brisbane CBD?
+e3,easy,We're at South Bank Parklands and we'd like to see the Queensland Museum. How long is the walk from here?
+m1,medium,"We'd like to get out to Lone Pine from South Bank this morning. What's the quickest way to get there, and how long does it take?"
+m2,medium,We're thinking of heading down to the Gold Coast for the day and catching the train from South Bank station. How long does that trip take?
+m3,medium,"The kids have been asking about water slides all week. Which is the nearest water park to Brisbane, and how long is the drive from South Bank?"
+h1,hard,"We'd like to do Lone Pine and then Mount Coot-tha in the same afternoon, starting and finishing at South Bank. How much driving is that altogether?"
+h2,hard,"We keep hearing about Australia Zoo at Beerwah. If we leave South Bank at nine in the morning, how long is the drive and what time would we get there?"
+h3,hard,"We want to drive up to Mount Coot-tha lookout, spend an hour there, and be back at South Bank for a seven-thirty dinner booking. What time should we leave?"
+h4,hard,We've got a domestic flight out of Brisbane airport at eleven tomorrow morning and we're staying at South Bank. What time should we be leaving?

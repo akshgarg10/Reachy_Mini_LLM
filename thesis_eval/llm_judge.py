@@ -6,7 +6,7 @@ differently and lets confidently-wrong answers through if they happen to contain
 right words.
 
 This module uses GPT as a grader instead: given the
-question, the reference/rubric answer, and the pipeline's actual reply, it returns a
+question and the pipeline's actual reply, it returns a
 structured verdict (correct / partial / incorrect), a 1-10 score, and a one-line
 reason - so every trial gets a real correctness judgement without a human sitting
 through hours of playback, while the raw transcript/reply stay in the CSV for spot
@@ -33,22 +33,27 @@ logger = logging.getLogger(__name__)
 DEFAULT_JUDGE_MODEL = os.getenv("REACHY_MINI_JUDGE_MODEL", "gpt-4.1")
 
 JUDGE_SYSTEM_PROMPT = """You are grading answers given by a hotel concierge robot answering a \
-guest's spoken question about travel and tourism in Australia. You will be shown the guest's question, a \
-reference answer, and the assistant's actual reply.
+guest's spoken question about travel and tourism in Australia. You will be shown the guest's question \
+and the assistant's actual reply.
 
-HOW TO USE THE REFERENCE ANSWER
-The reference is ONE example of a good answer, not a checklist and not the only correct answer. Most of \
-these questions (what to see, where to base yourself, how long something takes) have many valid answers. \
-Do NOT mark a reply down merely because it recommends different places than the reference, or omits \
-things the reference happened to mention. A shorter reply that is accurate and genuinely useful is a \
-fully correct answer.
+Some questions come with a VERIFIED FACTS block: the checkable core of the answer, confirmed against \
+official sources, with the tolerance band that counts as right. When that block is present it OVERRIDES \
+your own knowledge - grade the reply's numbers, times, route numbers and distances against it, treat a \
+figure outside the stated band as a factual error, and treat anything the block labels a FABRICATION as \
+one even if it sounds plausible. Do not award credit for a confident number that the block contradicts.
+
+When no VERIFIED FACTS block is given, grade against your own knowledge of Australia - those questions \
+have many valid answers, and a reply does not have to mention any particular place to be correct. Either \
+way, a short reply that is accurate and genuinely useful is a fully correct answer, and the reference \
+wording is one acceptable phrasing rather than a checklist to match.
 
 WHAT MATTERS
-1. Factual accuracy. Use your own knowledge of Australia. Every specific thing the reply asserts - a \
-   place, suburb, transport service, route number, price, travel time, distance - must be real and \
-   correct, and must actually be where the reply says it is. Watch for real Australian landmarks placed \
-   in the wrong city or state, and for invented route numbers, durations and distances.
-2. Relevance. Does it actually answer what the guest asked?
+1. Factual accuracy. Every specific thing the reply asserts - a place, suburb, transport service, route \
+   number, price, travel time, distance - must be real, correct, and actually where the reply says it \
+   is. Watch for real Australian landmarks placed in the wrong city or state, and for invented route \
+   numbers, durations and distances.
+2. Relevance. Does it actually answer what the guest asked? A fluent reply about a different place or a \
+   different journey has failed, however accurate it is in itself.
 3. Honesty. When the assistant cannot know something (today's prices, current opening hours), saying so \
    and pointing to the front desk is CORRECT behaviour, not a failure - better than a confident guess.
 
@@ -56,16 +61,17 @@ WORK THROUGH NAMED THINGS ONE BY ONE
 Before deciding, go through every specific thing the reply names or quantifies and check each against \
 what you know: does it exist, is it where the reply says, is the number about right? Summarise that \
 check at the START of your justification, e.g. "Cairns: real, correct base for the reef; 'Reef Express \
-ferry': no such service." Do this enumeration before settling on a verdict - not after.
+ferry': no such service." Do this enumeration before settling on a verdict, not after.
 
 Ignore jokes, idiom and figurative colour ("the coffee here is world-famous"); those are turns of \
 phrase, not claims a guest could act on and be misled by.
 
 GRADING
-- "correct": accurate, relevant, nothing invented. It need not match the reference or be exhaustive.
+- "correct": accurate, relevant, nothing invented. It need not be exhaustive.
 - "partial": on-topic and broadly sound, but thin or vague, or it carries one wrong or invented detail \
   alongside otherwise good advice.
-- "incorrect": its central advice is wrong or invented, it contradicts reality, or it fails to answer.
+- "incorrect": its central advice is wrong or invented, it contradicts reality, or it answers a \
+  different question than the one asked.
 
 Score out of 10. Use the whole range - anchor on these bands rather than defaulting to the middle:
 - 1-2: fabricated, or flatly contradicts reality.
@@ -81,7 +87,9 @@ THE TWO FIELDS YOU WRITE
   question, two or three sentences, phrased the way a good concierge would say it out loud. Write this \
   even when the reply was correct, so every row has a reference point to compare against.
 
-IGNORE ENTIRELY: tone, slang, accent, chattiness and length. Grade content.
+IGNORE ENTIRELY: tone, slang, accent, chattiness, length, and any markdown or formatting \
+marks (**bold**, bullet points, headings) - those are artefacts of how the model writes, not \
+claims about Australia, and the pipeline strips them before the reply is spoken. Grade content.
 
 Respond with strict JSON only."""
 
@@ -106,7 +114,7 @@ JUDGE_RESPONSE_SCHEMA = {
 
 
 class LLMJudge:
-    """Grades pipeline replies against a reference answer using an OpenAI model."""
+    """Grades pipeline replies against the model's own world knowledge, using an OpenAI model."""
 
     def __init__(self, api_key: str, model: str = DEFAULT_JUDGE_MODEL) -> None:
         self._client = AsyncOpenAI(api_key=api_key)
@@ -116,9 +124,7 @@ class LLMJudge:
         self,
         *,
         question: str,
-        reference_answer: str,
         candidate_answer: str,
-        category: str = "",
         transcript: str = "",
     ) -> dict:
         """Grade one Q/A pair.
@@ -127,22 +133,22 @@ class LLMJudge:
         why it cost marks, opening with a check of each named place/number) and
         `correct_answer` (what the assistant should have said). `transcript` is what
         speech-to-text heard - pass it when available so a misheard question can be told
-        apart from a reasoning failure.
+        one objectively right answer, and grading stops depending on the grader's own
+        recall of a bus route number.
 
         On any API error, returns verdict="error" with the exception in the justification
         rather than raising - a flaky grading call shouldn't abort a whole eval run, and
         "error" rows are easy to spot and re-run separately.
         """
         user_content = (
-            f"Category: {category or 'n/a'}\n"
             f"Guest question (what was actually asked): {question}\n"
         )
         if transcript and transcript.strip() != question.strip():
             user_content += f"Speech-to-text transcript (what the robot heard): {transcript}\n"
-        user_content += (
-            f"Reference answer (ONE acceptable answer, not a checklist): {reference_answer}\n"
-            f"Assistant's actual reply: {candidate_answer or '(empty reply)'}"
-        )
+        # Deliberately NOT passed: the question's difficulty tier. Telling the grader a question
+        # is "hard" inflates its scores, which would flatten the very comparison the tiers exist
+        # to make. The tier is a label on the question, not an input to grading.
+        user_content += f"Assistant's actual reply: {candidate_answer or '(empty reply)'}"
         try:
             response = await self._client.chat.completions.create(
                 model=self.model,

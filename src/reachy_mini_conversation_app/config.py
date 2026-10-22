@@ -178,6 +178,18 @@ class Config:
     # "set" is the whole question bank, and letting history carry across sets means each
     # repeat starts primed by the previous one. 0 disables it (normal conversational use).
     REACHY_MINI_DIALOG_RESET_EVERY = _env_int("REACHY_MINI_DIALOG_RESET_EVERY", 0)
+    # Turns to treat as warm-up at the very start of a session: they are logged but do not
+    # count toward the reset interval, and the history is cleared once they are done. The
+    # first turn of a cold run pays one-time costs (prompt-prefix processing, first VAD and
+    # whisper call) that make it unrepresentative, so an eval plays a throwaway utterance
+    # first - without this the set boundary would then sit one turn off every question set.
+    REACHY_MINI_DIALOG_WARMUP_TURNS = _env_int("REACHY_MINI_DIALOG_WARMUP_TURNS", 0)
+    # Tavily web search. Each question is searched once per run and the result reused for
+    # that run's remaining repeats, so retrieval is identical across repeats of a question
+    # but fresh for every model under test. Empty key disables search entirely.
+    REACHY_MINI_TAVILY_API_KEY = os.getenv("REACHY_MINI_TAVILY_API_KEY", "")
+    REACHY_MINI_SEARCH_QUESTIONS = os.getenv("REACHY_MINI_SEARCH_QUESTIONS", "")
+    REACHY_MINI_SEARCH_MAX_RESULTS = _env_int("REACHY_MINI_SEARCH_MAX_RESULTS", 4)
 
     logger.debug(f"Custom Profile: {REACHY_MINI_CUSTOM_PROFILE}")
 

@@ -24,7 +24,15 @@ param(
     # Longer pause between repeats: the app keeps one rolling dialog history for the
     # whole session, so this is just breathing room to check the Jetson's log mid-run.
     [int]$BetweenRepeatsSeconds = 90,
-    [string]$PlaybackLog = "playback_log.csv"
+    [string]$PlaybackLog = "playback_log.csv",
+    # Plays warmup.wav once before the first scored question. The first turn of a cold run
+    # is measurably worse than the rest - in the 8B baseline it took 13.8s to first speech
+    # against a 6.3s average, and its transcript lost the opening words (WER 0.45 vs 0.08).
+    # Both are startup costs: llama.cpp processing the ~4,500-token prompt prefix for the
+    # first time, and Silero/whisper's first-call overhead. A throwaway utterance pays them
+    # before any question that counts. It is not scored - it matches no question, so it
+    # lands as one UNMATCHED row.
+    [int]$WarmupSeconds = 45
 )
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -64,6 +72,20 @@ Write-Host ""
 Read-Host "Press Enter to begin"
 
 "repeat,question_id,played_at_utc" | Out-File -FilePath $LogPath -Encoding utf8
+
+$warmupPath = Join-Path $AudioDir "warmup.wav"
+if (Test-Path $warmupPath) {
+    Write-Host "`nWarm-up (not scored) - priming the prompt cache and the VAD..." -ForegroundColor DarkGray
+    (New-Object Media.SoundPlayer $warmupPath).PlaySync()
+    "0,WARMUP,$((Get-Date).ToUniversalTime().ToString('o'))" | Out-File -FilePath $LogPath -Append -Encoding utf8
+    for ($s = $WarmupSeconds; $s -gt 0; $s--) {
+        Write-Host -NoNewline "`r  first question in ${s}s ...   "
+        Start-Sleep -Seconds 1
+    }
+    Write-Host "`r                                        "
+} else {
+    Write-Host "`nNo warmup.wav found - the first question will absorb the cold-start cost." -ForegroundColor Yellow
+}
 
 $trial = 0
 for ($r = 1; $r -le $Repeats; $r++) {

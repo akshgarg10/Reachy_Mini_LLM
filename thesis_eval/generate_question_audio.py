@@ -28,7 +28,7 @@ QUESTION_VOICE_MODEL = Path.home() / "models" / "piper" / "en_US-amy-medium.onnx
 TARGET_SAMPLE_RATE = 16000
 
 THESIS_EVAL_DIR = Path(__file__).resolve().parent
-QUESTIONS_CSV = THESIS_EVAL_DIR / "questions_australia_tourism.csv"
+QUESTIONS_CSV = THESIS_EVAL_DIR / "questions_brisbane_verifiable.csv"
 AUDIO_DIR = THESIS_EVAL_DIR / "audio"
 
 
