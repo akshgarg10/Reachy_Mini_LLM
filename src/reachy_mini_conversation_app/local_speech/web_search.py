@@ -18,6 +18,7 @@ import logging
 import difflib
 from pathlib import Path
 
+import time
 import httpx
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,23 @@ class SearchCache:
             logger.warning("Web search: could not write cache %s: %s", self._path, e)
 
 
+# One client reused across turns. Building a fresh httpx.AsyncClient per search means a
+# new TCP + TLS handshake to a remote API on every turn, which on this link costs several
+# hundred milliseconds of pure overhead on the critical path to first audio.
+_client: "httpx.AsyncClient | None" = None
+
+
+async def _get_client(timeout: float) -> httpx.AsyncClient:
+    """Return the shared client, creating it on first use inside the running loop."""
+    global _client
+    if _client is None or _client.is_closed:
+        _client = httpx.AsyncClient(
+            timeout=timeout,
+            limits=httpx.Limits(max_keepalive_connections=2, keepalive_expiry=300.0),
+        )
+    return _client
+
+
 async def tavily_search(query: str, api_key: str, max_results: int = 4,
                         timeout: float = 12.0) -> str:
     """Return a short plain-text digest of the top results, or "" on any failure.
@@ -73,11 +91,19 @@ async def tavily_search(query: str, api_key: str, max_results: int = 4,
         "search_depth": "basic",
         "include_answer": True,
     }
+    # The caller times this whole coroutine, which bills any event-loop stall to the
+    # search. Timing the HTTP round trip separately separates "the API was slow" from
+    # "this await was not serviced", which are different problems with different fixes.
+    t_enter = time.monotonic()
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            r = await client.post(TAVILY_URL, json=payload)
-            r.raise_for_status()
-            data = r.json()
+        client = await _get_client(timeout)
+        t_post = time.monotonic()
+        r = await client.post(TAVILY_URL, json=payload)
+        http_s = time.monotonic() - t_post
+        r.raise_for_status()
+        data = r.json()
+        logger.info("Tavily timing: http %.2fs | total in-coroutine %.2fs",
+                    http_s, time.monotonic() - t_enter)
     except Exception as e:  # noqa: BLE001
         logger.warning("Web search failed for %r: %s", query[:60], e)
         return ""

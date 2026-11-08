@@ -190,6 +190,17 @@ class Config:
     REACHY_MINI_TAVILY_API_KEY = os.getenv("REACHY_MINI_TAVILY_API_KEY", "")
     REACHY_MINI_SEARCH_QUESTIONS = os.getenv("REACHY_MINI_SEARCH_QUESTIONS", "")
     REACHY_MINI_SEARCH_MAX_RESULTS = _env_int("REACHY_MINI_SEARCH_MAX_RESULTS", 4)
+    # True (the default) searches live on every turn, including repeats of a question
+    # already asked. Set to 0 to search once per question and serve repeats from cache,
+    # which holds retrieval identical across repeats so the model is the only variable -
+    # useful for a controlled comparison, less representative of deployment.
+    REACHY_MINI_SEARCH_NO_CACHE = _env_flag("REACHY_MINI_SEARCH_NO_CACHE", True)
+    # Comma-separated allowlist of tool names, or "all" (the default). The full set is
+    # 13,211 chars (~3,670 tokens) on every request, but measured A/B at -c 8192 showed no
+    # latency difference against a 948-token subset: once the prompt fits the context,
+    # llama.cpp serves the cached prefix and its length stops mattering. Narrow this only
+    # to free context, never to save time.
+    REACHY_MINI_TOOL_ALLOWLIST = os.getenv("REACHY_MINI_TOOL_ALLOWLIST", "all")
 
     logger.debug(f"Custom Profile: {REACHY_MINI_CUSTOM_PROFILE}")
 

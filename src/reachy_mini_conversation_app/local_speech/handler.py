@@ -61,6 +61,17 @@ LOCAL_SPEECH_MODE_PREAMBLE = (
 )
 
 
+def _tool_allowed(name: str) -> bool:
+    """Honour REACHY_MINI_TOOL_ALLOWLIST. "all" keeps every tool; otherwise only the
+    named ones are advertised. Schemas are sent on every request and occupy context
+    that dialog and search results need.
+    """
+    allow = config.REACHY_MINI_TOOL_ALLOWLIST.strip()
+    if allow.lower() == "all":
+        return True
+    return name in {n.strip() for n in allow.split(",") if n.strip()}
+
+
 def _build_chat_tools() -> list[dict[str, Any]]:
     """Convert core_tools' Realtime-style specs (name/description/parameters at the top
     level) into the nested {"type":"function","function":{...}} shape the Chat
@@ -77,6 +88,7 @@ def _build_chat_tools() -> list[dict[str, Any]]:
             },
         }
         for spec in get_tool_specs(exclusion_list=["camera"])
+        if _tool_allowed(spec["name"])
     ]
 
 
@@ -341,7 +353,11 @@ class LocalSpeechHandler(AsyncStreamHandler):
         t_stt_done = time.monotonic()
         logger.info("Local speech timing: STT %.2fs -> %r", t_stt_done - t_turn_start, transcript)
 
-        if not transcript:
+        # whisper.cpp returns a literal "[BLANK_AUDIO]" (not an empty string) when the
+        # clip holds no speech, so an emptiness check alone lets it through. Left
+        # unguarded it reaches the LLM as the user turn, which reads it as someone
+        # walking up and answers with an unprompted greeting.
+        if not transcript or transcript.strip() in ("[BLANK_AUDIO]", "[SILENCE]", "[ Silence ]"):
             logger.debug("Local speech: empty transcript, ignoring (likely a VAD false positive)")
             return
 
@@ -349,11 +365,14 @@ class LocalSpeechHandler(AsyncStreamHandler):
 
         search_mode = "off"
         search_context = ""
+        # Retrieval sits inside time_to_first_token_s, so without recording it a slow
+        # network call is indistinguishable from a slow model.
+        web_search_s: float | None = None
         # The warm-up turn is not a question - searching it spends a call and caches a
         # result nothing will look up.
         if self._search_cache is not None and self._turn_index >= self._warmup_turns:
             key = self._search_cache.key_for(transcript)
-            cached = self._search_cache.get(key)
+            cached = None if config.REACHY_MINI_SEARCH_NO_CACHE else self._search_cache.get(key)
             if cached is not None:
                 search_context, search_mode = cached, "cached"
             else:
@@ -362,9 +381,14 @@ class LocalSpeechHandler(AsyncStreamHandler):
                 )
                 search_mode = "live" if search_context else "failed"
                 if search_context:
-                    self._search_cache.put(key, transcript, search_context)
+                    # keyed per turn when caching is off, so repeats of the same question
+                    # do not overwrite each other and the full retrieval trace survives
+                    self._search_cache.put(
+                        f"{key}#turn{self._turn_index}" if config.REACHY_MINI_SEARCH_NO_CACHE else key,
+                        transcript, search_context)
+            web_search_s = time.monotonic() - t_stt_done
             logger.info("Web search [%s] %.2fs -> %d chars | query: %r",
-                        search_mode, time.monotonic() - t_stt_done,
+                        search_mode, web_search_s,
                         len(search_context), transcript[:70])
             if search_context:
                 # Printed in full rather than logged at debug level: during a run this is the
@@ -373,13 +397,19 @@ class LocalSpeechHandler(AsyncStreamHandler):
                 for line in search_context.splitlines():
                     logger.info("    | %s", line[:200])
 
+        # The retrieved context goes in the USER turn, not the system message. llama.cpp
+        # caches the prompt prefix; a system message that changes per question voids that
+        # cache and forces every token - including the tool schema - to be reprocessed each
+        # turn. Measured cost of getting this wrong: +0.6s on the 3B, +4.4s on Qwen3.
         system_content = LOCAL_SPEECH_MODE_PREAMBLE + get_session_instructions()
+        user_content = transcript
         if search_context:
-            system_content += (
-                "\n\nWEB SEARCH RESULTS for the guest's question. Treat these as current and "
-                "authoritative, and prefer them over your own recollection where they differ. "
-                "Answer in your own words - do not read out URLs or cite sources aloud.\n"
+            user_content = (
+                "WEB SEARCH RESULTS for my question. Treat these as current and authoritative, "
+                "and prefer them over your own recollection where they differ. Answer in your "
+                "own words - do not read out URLs or cite sources aloud.\n"
                 + search_context
+                + "\n\nMy question: " + transcript
             )
 
         # Not appended to self._dialog yet: barge-in cancels this task mid-turn, and a user
@@ -388,7 +418,7 @@ class LocalSpeechHandler(AsyncStreamHandler):
         messages = [
             {"role": "system", "content": system_content},
             *self._dialog[-12:],
-            {"role": "user", "content": transcript},
+            {"role": "user", "content": user_content},
         ]
 
         # Stream the reply and speak each sentence as soon as it's complete, instead of
@@ -484,6 +514,7 @@ class LocalSpeechHandler(AsyncStreamHandler):
             t_first_token=t_first_token,
             t_reply_done=t_reply_done,
             search=search_mode,
+            web_search_s=web_search_s,
         )
         self._end_of_turn()
         await self.output_queue.put(AdditionalOutputs({"role": "assistant", "content": full_reply}))
@@ -578,6 +609,7 @@ class LocalSpeechHandler(AsyncStreamHandler):
         t_first_token: float | None = None,
         tool: str | None = None,
         search: str = "off",
+        web_search_s: float | None = None,
     ) -> None:
         """Append one completed turn to the JSONL turn log, if one is configured.
 
@@ -600,6 +632,7 @@ class LocalSpeechHandler(AsyncStreamHandler):
             "tool_call": tool,
             "search": search,
             "stt_transcribe_s": round(t_stt_done - t_turn_start, 3),
+            "web_search_s": round(web_search_s, 3) if web_search_s is not None else None,
             "time_to_first_token_s": round(t_first_token - t_turn_start, 3) if t_first_token else None,
             "time_to_first_sentence_s": round(t_first_audio - t_turn_start, 3) if t_first_audio else None,
             "time_to_first_audio_s": (

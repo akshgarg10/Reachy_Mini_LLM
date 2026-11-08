@@ -1,0 +1,21 @@
+{
+  "condition": "live_8b_searchlive_c8192",
+  "scored_at": "2026-11-02T08:18:20.756383+00:00",
+  "turn_log": "/home/aksh/turnlogs/live_20261102T150334.jsonl",
+  "questions_csv": "questions_brisbane_verifiable.csv",
+  "n_questions": 10,
+  "capture": "live over-the-air (laptop speaker -> robot mic -> robot speaker)",
+  "git_commit": "809eaa0ae9376b434a0ee8658e97787bb8e550cd",
+  "git_branch": "local_model_stt_tts_llm_pipeline_sem2",
+  "git_dirty": true,
+  "llm_base_url": "http://127.0.0.1:8080/v1",
+  "llm_model": "llama-3b-q4km.gguf",
+  "whisper_server_url": "http://127.0.0.1:8081",
+  "piper_model_path": "/home/aksh/models/piper/en_US-lessac-medium.onnx",
+  "vad_threshold": 0.5,
+  "vad_silence_ms": 1000,
+  "vad_min_speech_ms": 250,
+  "judge_model": null,
+  "uname": "Linux ubuntu 5.15.148-tegra #1 SMP PREEMPT Thu Sep 18 15:08:33 PDT 2025 aarch64 aarch64 aarch64 GNU/Linux",
+  "jetpack_l4t": "# R36 (release), REVISION: 4.7, GCID: 42132812, BOARD: generic, EABI: aarch64, DATE: Thu Sep 18 22:54:44 UTC 2025\n# KERNEL_VARIANT: oot\nTARGET_USERSPACE_LIB_DIR=nvidia\nTARGET_USERSPACE_LIB_DIR_PATH=usr/lib/aarch64-linux-gnu/nvidia"
+}

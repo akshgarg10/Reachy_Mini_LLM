@@ -1,0 +1,15 @@
+group,question_id,difficulty,n_repeats,mean_judge_score_1to10,sd_judge_score,pct_verdict_correct,pct_verdict_partial,pct_verdict_incorrect,mean_word_error_rate,mean_stt_transcribe_s,mean_time_to_first_token_s,mean_time_to_first_sentence_s,mean_time_to_first_audio_s,p95_time_to_first_sentence_s
+question,e1,easy,10,6.80,1.69,40,60,0,0.03,1.36,5.36,8.00,8.95,10.51
+question,e2,easy,10,8.30,1.49,80,20,0,0.02,1.35,6.03,8.00,8.83,10.07
+question,e3,easy,10,7.80,1.62,60,40,0,0.03,1.30,6.52,9.41,9.45,11.74
+question,m1,medium,10,5.30,1.34,0,90,10,0.05,1.42,6.77,9.62,10.62,12.53
+question,m2,medium,10,6.10,1.79,30,60,10,0.05,1.39,5.98,8.29,9.36,9.99
+question,m3,medium,10,5.00,1.15,0,90,10,0.09,1.40,5.78,8.16,9.00,10.23
+question,h1,hard,10,4.40,1.58,10,50,40,0.02,1.47,6.03,10.30,11.25,12.53
+question,h2,hard,10,7.00,2.62,50,30,20,0.11,1.52,8.04,10.69,11.67,13.15
+question,h3,hard,9,4.44,2.24,0,56,44,0.11,1.57,8.16,11.51,12.77,12.68
+question,h4,hard,10,6.30,1.25,20,80,0,0.08,1.40,7.47,10.73,11.78,12.61
+difficulty,[easy],easy,30,7.63,1.67,60,40,0,0.03,1.34,5.97,8.28,9.07,10.51
+difficulty,[medium],medium,30,5.47,1.48,10,80,10,0.06,1.41,6.17,8.59,9.66,10.23
+difficulty,[hard],hard,39,5.56,2.23,21,54,26,0.08,1.49,7.41,10.73,11.84,12.68
+all,ALL,,99,6.16,2.09,29,58,13,0.06,1.42,6.60,9.38,10.34,12.61
